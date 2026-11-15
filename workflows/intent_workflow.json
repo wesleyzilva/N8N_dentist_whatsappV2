@@ -1,0 +1,86 @@
+{
+  "name": "Secretaria WhatsApp - turno (teste e integrações)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "intent-webhook",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook-intent",
+      "name": "Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        300
+      ],
+      "webhookId": "030caabc-8949-4ba5-b67d-d361d492fa08"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://intent-service:8001/turn",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body ?? $json) }}",
+        "options": {
+          "timeout": 8000
+        }
+      },
+      "id": "python-intent-service-turn",
+      "name": "Intent Service (Python /turn)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Só mapeia o contrato do /turn. Nenhuma regra de negócio aqui (regra n8n-workflows).\nconst t = $input.first().json;\nif (!t.reply_text) return [{ json: { ...t, next: 'handoff', reply_text: '' } }];\nconst next = t.can_assert_facts === true ? 'respond' : ((t.escalation || {}).needed ? 'handoff' : 'ask');\nreturn [{ json: { ...t, next } }];"
+      },
+      "id": "grounded-reply-final",
+      "name": "Grounded Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        640,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Intent Service (Python /turn)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Intent Service (Python /turn)": {
+      "main": [
+        [
+          {
+            "node": "Grounded Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

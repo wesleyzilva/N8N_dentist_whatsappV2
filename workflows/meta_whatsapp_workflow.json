@@ -1,0 +1,277 @@
+{
+  "name": "Secretaria WhatsApp - canal Meta Cloud API",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "meta-whatsapp",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "meta-verify",
+      "name": "Meta Verify (GET)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        160
+      ],
+      "webhookId": "6f1b5c2e-0d4a-4a8e-9b8e-3c1d2a7f0e11"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://intent-service:8001/meta/webhook",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "hub.mode",
+              "value": "={{ $json.query['hub.mode'] }}"
+            },
+            {
+              "name": "hub.verify_token",
+              "value": "={{ $json.query['hub.verify_token'] }}"
+            },
+            {
+              "name": "hub.challenge",
+              "value": "={{ $json.query['hub.challenge'] }}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "neverError": true,
+              "fullResponse": true
+            }
+          }
+        }
+      },
+      "id": "meta-verify-python",
+      "name": "Python verifica token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.body }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}"
+        }
+      },
+      "id": "meta-verify-respond",
+      "name": "Responder desafio",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        640,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "meta-whatsapp",
+        "responseMode": "onReceived",
+        "options": {
+          "rawBody": true
+        }
+      },
+      "id": "meta-inbound",
+      "name": "Meta Inbound (POST)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        160,
+        420
+      ],
+      "webhookId": "9a7c3d10-2b6e-4c1f-8f0a-5e6b7c8d9f20"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://intent-service:8001/meta/webhook",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Hub-Signature-256",
+              "value": "={{ $json.headers['x-hub-signature-256'] || '' }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "binaryData",
+        "inputDataFieldName": "data",
+        "options": {
+          "timeout": 15000
+        }
+      },
+      "id": "meta-inbound-python",
+      "name": "Python processa (/meta/webhook)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        400,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "replies",
+        "options": {}
+      },
+      "id": "meta-split",
+      "name": "Uma resposta por mensagem",
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1,
+      "position": [
+        640,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "leftValue": "={{ $json.send_payload }}",
+              "rightValue": "",
+              "operator": {
+                "type": "object",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "meta-has-reply",
+      "name": "Tem texto para enviar?",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2,
+      "position": [
+        880,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'https://graph.facebook.com/' + ($env.META_API_VERSION || 'v21.0') + '/' + ($json.phone_number_id || $env.META_PHONE_NUMBER_ID) + '/messages' }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.send_payload) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "meta-send",
+      "name": "Enviar pela Meta (Graph API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        420
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Meta WhatsApp Token"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Meta Verify (GET)": {
+      "main": [
+        [
+          {
+            "node": "Python verifica token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Python verifica token": {
+      "main": [
+        [
+          {
+            "node": "Responder desafio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Meta Inbound (POST)": {
+      "main": [
+        [
+          {
+            "node": "Python processa (/meta/webhook)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Python processa (/meta/webhook)": {
+      "main": [
+        [
+          {
+            "node": "Uma resposta por mensagem",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Uma resposta por mensagem": {
+      "main": [
+        [
+          {
+            "node": "Tem texto para enviar?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tem texto para enviar?": {
+      "main": [
+        [
+          {
+            "node": "Enviar pela Meta (Graph API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
