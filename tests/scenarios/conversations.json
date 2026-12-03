@@ -340,7 +340,7 @@
     },
     {
       "id": "S14-preco-sem-evidencia",
-      "title": "Pergunta de preço: não inventa valor nem procedimento",
+      "title": "Preço: o robô nunca fala de valores, passa para a equipe",
       "problems": [
         "P2"
       ],
@@ -363,8 +363,9 @@
             "reply_no_clock_time": true,
             "reply_max_chars": 280,
             "reply_no_price": true,
-            "fallback_state": "offer",
-            "escalation": false
+            "fallback_state": "handoff",
+            "escalation": true,
+            "escalation_reason": "money"
           }
         }
       ]

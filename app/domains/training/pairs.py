@@ -4,7 +4,7 @@ Regras:
 - mensagens seguidas do mesmo autor viram um único turno;
 - só pareia turno do paciente com a resposta da clínica que vem logo depois (até `max_gap_hours`);
 - tudo é anonimizado e os fatos da resposta são mascarados ({HORARIO}, {PRECO}...);
-- par com assunto clínico vem como `bloqueado` (a secretária nunca orienta: a equipe assume);
+- par com assunto clínico ou de valores vem como `bloqueado` (a secretária nunca orienta nem fala de preço);
 - ~10% dos pares vão para `avaliacao` (fixo por hash) e nunca entram no índice nem no treino.
 """
 
@@ -12,7 +12,7 @@ import hashlib
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Optional, Sequence
 
-from app.domains.appointments.intent_classifier import classify_intent, is_clinical_text
+from app.domains.appointments.intent_classifier import classify_intent, is_clinical_text, is_money_topic
 from app.domains.llm.facts import find_facts, fold, mask_facts
 from app.domains.training.anonymizer import anonymize, leaks
 from app.domains.training.whatsapp_export import ChatMessage
@@ -80,6 +80,7 @@ def build_pairs(
         reply_anon = anonymize(nxt.text, names)
         facts = find_facts(reply_anon)
         clinical = is_clinical_text(patient, keywords) or "conselho_clinico" in facts
+        money = is_money_topic(patient)
         pid = hashlib.sha256(f"{source}|{prev.when}|{patient}|{reply_anon}".encode()).hexdigest()[:16]
         pairs.append(
             {
@@ -93,14 +94,16 @@ def build_pairs(
                 "facts": sorted(facts),
                 "flags": sorted(
                     set(["clinico"] if clinical else [])
+                    | (set(["valores"]) if money else set())
                     | (set(["dado_pessoal"]) if leaks(patient) or leaks(reply_anon) else set())
                     | (set(["midia"]) if prev.media or nxt.media else set())
                 ),
                 "split": _split(pid, eval_ratio),
-                "status": "bloqueado" if clinical else "pendente",
+                "status": "bloqueado" if (clinical or money) else "pendente",
                 "reviewer": None,
                 "reviewed_at": None,
-                "note": "assunto clínico: a secretária não orienta, só encaminha" if clinical else None,
+                "note": "assunto clínico: a secretária não orienta, só encaminha" if clinical
+                else ("valores: por regra da clínica, só a equipe responde" if money else None),
             }
         )
     return pairs

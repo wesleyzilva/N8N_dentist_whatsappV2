@@ -24,8 +24,13 @@ def _entries() -> List[Dict[str, Any]]:
 
 
 def usable(entry: Dict[str, Any]) -> bool:
+    """Aprovada, preenchida e sem valores (regra: o robô não fala de dinheiro, nem por FAQ)."""
+    from app.domains.appointments.intent_classifier import is_money_topic
+
     answer = str(entry.get("answer") or "")
-    return bool(entry.get("approved")) and bool(answer.strip()) and PLACEHOLDER not in answer
+    if not entry.get("approved") or not answer.strip() or PLACEHOLDER in answer:
+        return False
+    return not is_money_topic(answer) and not any(is_money_topic(t) for t in entry.get("triggers") or [])
 
 
 def _matches(text: str, trigger: str) -> bool:

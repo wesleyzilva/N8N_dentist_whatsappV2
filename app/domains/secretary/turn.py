@@ -1,3 +1,4 @@
+import re
 from typing import Any, Dict, List, Optional
 
 from app.domains.appointments.intent_classifier import (
@@ -6,12 +7,12 @@ from app.domains.appointments.intent_classifier import (
     escalation_reason,
     is_clinical_text,
     is_emergency_text,
+    is_money_topic,
 )
 from app.domains.guardrails.grounding import allowed_claims
 from app.domains.locations.resolver import resolve_unit
 from app.domains.patients.session import city_for_unit, merge_session, session_brief
 from app.domains.secretary import faq as faq_answers
-from app.domains.secretary import fallback
 from app.domains.secretary.voice import render_reply
 from app.infrastructure.config.config_loader import (
     load_clinic,
@@ -71,7 +72,7 @@ def apply_brand(text: str) -> str:
     }
     for key, value in values.items():
         text = text.replace(key, value)
-    return text
+    return re.sub(r"(?<!\.)\.\.(?!\.)", ".", text)  # "da dra.." -> "da dra."
 
 
 class _Turn:
@@ -144,7 +145,7 @@ def process_turn(
     store: Optional[InMemoryPatientCache] = None,
     message_type: str = "text",
 ) -> Dict[str, Any]:
-    """Um turno WhatsApp: intent, unidade (hipótese), grounding, voz, sessão curta e fallback."""
+    """Um turno WhatsApp: intent, unidade (hipótese), grounding, voz, sessão curta e passagem para a equipe."""
     calendar = calendar or MissingCalendarGateway()
     cache = store if store is not None else default_patient_cache()
     previous = cache.get(whatsapp_number)
@@ -218,86 +219,23 @@ def process_turn(
             handoff=handoff,
         )
 
-    # Paciente respondendo à oferta de desculpa (verificar com a dra. | deixar recado).
-    if pending_prev == fallback.PENDING_MESSAGE:
+    # Regra da clínica: o robô NUNCA fala de valores (preço, pagamento, convênio, desconto).
+    money_extra = load_guardrails().get("guardrails", {}).get("money_keywords", [])
+    if not is_media and is_money_topic(message, money_extra):
         session["pending"] = None
         cache.put(whatsapp_number, session)
-        turn.note("recado", "recebido", "o texto (ou mídia) vai para a equipe; não fica guardado na sessão")
+        turn.note("valores", "equipe", "regra da clínica: valores, pagamento e convênio só com uma pessoa da equipe")
         return turn.build(
-            intent="LEAVE_MESSAGE",
+            intent="QUESTION",
             confidence="high",
             unit=unit,
             session=session,
-            reply=templates["fallback_message_saved"],
-            escalation={"needed": True, "reason": "message_left"},
-            fallback_info={"state": "message_saved"},
-            handoff={
-                "mode": "leave_message",
-                "reason": "message_left",
-                "message": message if not is_media else None,
-                "media_type": message_type if is_media else None,
-            },
+            reply=templates["money_human"],
+            escalation={"needed": True, "reason": "money"},
+            fallback_info={"state": "handoff", "reason": "money"},
+            handoff={"mode": "human", "reason": "money", "message": message},
+            can_assert=False,
         )
-
-    if pending_prev == fallback.PENDING_CHOICE:
-        choice = fallback.classify_choice(message) if not is_media else None
-        turn.note("escolha", choice or "indefinida", "resposta à oferta: verificar com a dra. ou deixar recado")
-        if choice == fallback.CHECK_DRA:
-            session["pending"] = None
-            cache.put(whatsapp_number, session)
-            return turn.build(
-                intent="CHECK_DRA",
-                confidence="high",
-                unit=unit,
-                session=session,
-                reply=templates["fallback_check_dra"],
-                escalation={"needed": True, "reason": "doctor_check"},
-                fallback_info={"state": "check_dra"},
-                handoff={"mode": "check_dra", "reason": "doctor_check", "message": None},
-            )
-        if choice == fallback.LEAVE_MESSAGE:
-            session["pending"] = fallback.PENDING_MESSAGE
-            cache.put(whatsapp_number, session)
-            return turn.build(
-                intent="LEAVE_MESSAGE",
-                confidence="high",
-                unit=unit,
-                session=session,
-                reply=templates["fallback_ask_message"],
-                fallback_info={"state": "awaiting_message"},
-            )
-        if choice == fallback.DISMISS:
-            session["pending"] = None
-            cache.put(whatsapp_number, session)
-            return turn.build(
-                intent="DISMISS",
-                confidence="high",
-                unit=unit,
-                session=session,
-                reply=templates["fallback_dismiss"],
-                fallback_info={"state": "dismissed"},
-            )
-        if intent not in {"UNKNOWN", "QUESTION", "ACK", "THANKS"} and not is_media:
-            turn.note("escolha", "ignorada", "mensagem é um pedido que sei tratar; segue o fluxo normal")
-        else:
-            session["pending"] = None
-            cache.put(whatsapp_number, session)
-            turn.note("recado", "implícito", "não ficou claro, então tratei a mensagem como recado para não repetir perguntas")
-            return turn.build(
-                intent="LEAVE_MESSAGE",
-                confidence="medium",
-                unit=unit,
-                session=session,
-                reply=templates["fallback_message_saved"],
-                escalation={"needed": True, "reason": "message_left"},
-                fallback_info={"state": "message_saved"},
-                handoff={
-                    "mode": "leave_message",
-                    "reason": "message_left",
-                    "message": message if not is_media else None,
-                    "media_type": message_type if is_media else None,
-                },
-            )
 
     # Pergunta com resposta aprovada pela dra (config/faq.json): é fato de config, não chute.
     open_question = intent == "QUESTION" and not _is_bare_question(message)
@@ -318,25 +256,34 @@ def process_turn(
                 can_assert=True,
             )
 
-    # Fora do que sei tratar: desculpa + oferta (sem afirmar nada sobre a dra.).
-    if is_media or intent == "UNKNOWN" or open_question:
+    # Na dúvida, não chuta: passa direto para uma pessoa da equipe (e o robô pausa a conversa).
+    doubt = classified.get("confidence") == "medium" and intent not in {"GREETING", "THANKS", "ACK", "BOT_IDENTITY"}
+    if is_media or intent == "UNKNOWN" or open_question or doubt:
         own = (not is_media) and asks_own_appointment(message)
-        reason = "media" if is_media else ("own_appointment" if own else ("no_evidence" if open_question else "unmapped"))
-        session["pending"] = fallback.PENDING_CHOICE
+        if is_media:
+            reason = "media"
+        elif own:
+            reason = "own_appointment"
+        elif doubt:
+            reason = "low_confidence"
+        else:
+            reason = "no_evidence" if open_question else "unmapped"
+        session["pending"] = None
         cache.put(whatsapp_number, session)
         turn.note(
-            "fora do mapa",
+            "dúvida",
             reason,
-            "não tenho fonte segura para responder (preço, endereço, procedimento ou assunto novo): peço desculpa e ofereço verificar com a dra. ou recado",
+            "sem fonte segura ou sem certeza: não responde por conta própria, passa para uma pessoa da equipe",
         )
         return turn.build(
             intent=intent,
             confidence=classified.get("confidence", "low"),
             unit=unit,
             session=session,
-            reply=templates["fallback_media" if is_media else "fallback_offer"],
-            fallback_info={"state": "offer", "reason": reason},
-            handoff={"mode": "offer", "reason": reason, "message": message if not is_media else None, "media_type": message_type if is_media else None},
+            reply=templates["fallback_media" if is_media else "fallback_human"],
+            escalation={"needed": True, "reason": "uncertain", "detail": reason},
+            fallback_info={"state": "handoff", "reason": reason},
+            handoff={"mode": "human", "reason": reason, "message": message if not is_media else None, "media_type": message_type if is_media else None},
             can_assert=False,
         )
 

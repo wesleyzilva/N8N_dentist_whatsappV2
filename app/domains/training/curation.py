@@ -32,7 +32,10 @@ def save(path: str | Path, pairs: Iterable[Dict]) -> None:
 def can_approve(pair: Dict, reply: Optional[str] = None) -> Optional[str]:
     """Devolve o motivo de recusa, ou None se pode aprovar."""
     reply = pair["reply"] if reply is None else reply
-    if pair.get("status") == "bloqueado" or "clinico" in (pair.get("flags") or []):
+    flags = pair.get("flags") or []
+    if "valores" in flags:
+        return "par sobre valores: por regra da clínica, não vira exemplo"
+    if pair.get("status") == "bloqueado" or "clinico" in flags:
         return "par clínico: não pode virar exemplo de resposta"
     if leaks(pair.get("patient", "")) or leaks(reply):
         return "ainda há dado pessoal; edite antes de aprovar"

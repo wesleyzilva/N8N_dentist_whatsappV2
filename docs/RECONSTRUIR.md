@@ -35,7 +35,7 @@ O setup cria `.venv`, copia `.env.example` → `.env`, gera `POSTGRES_PASSWORD`,
 | 2 · Unidade e presença | `locations/resolver.py`, `clinic.json` | `test_location_resolver` + cenários fase 2 | 46/16/texto resolvidos; presença só com evidência |
 | 3 · Agenda | `mcp/calendar.py`, `mcp/google_calendar.py` | `test_google_calendar` + cenários fase 3 | horários só do freeBusy; falha = espera/escala |
 | 4 · Mutação | escrita no Google após CONFIRM | **escreva os testes primeiro** | nenhuma mutação sem confirmação explícita |
-| 5 · Triagem | `fallback.py`, motivos de escalonamento | cenários fase 5 (+ testes novos do handoff) | clínico sem conselho; handoff com resumo |
+| 5 · Triagem e humana | motivos de escalonamento, regra de valores e de dúvida, fila (`handoff/`, `state/cases.py`, `attend.py`, painel) | `test_atendimento` + cenários fase 5 | clínico sem conselho; valores e dúvidas sempre com uma pessoa |
 | 6 · Compliance | `opt_out_store.py`, compose | `test_opt_out_store` + cenários fase 6 | opt-out persiste; segredos fora do git |
 | 7 · IA | `domains/training`, `domains/llm`, `infrastructure/llm`, `rag`, CLI | `test_training_pipeline`, `test_llm_rag` | LLM adversarial não muda nenhuma resposta |
 

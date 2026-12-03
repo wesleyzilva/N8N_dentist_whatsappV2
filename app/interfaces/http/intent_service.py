@@ -347,6 +347,10 @@ def run_server(host: str | None = None, port: int | None = None) -> None:
     host = host or os.getenv("HOST", "0.0.0.0")
     port = port or int(os.getenv("PORT", "8001"))
     configure_logging()
+    from app.infrastructure.memory.patient_cache import use_sqlite_sessions
+
+    root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+    use_sqlite_sessions(os.getenv("SESSION_DB") or os.path.join(root, "data", "state", "sessoes.sqlite3"))
     rt = runtime()
     purged = rt["store"].purge(int(attend_mod.settings()["retention_days"]))
     server = ThreadingHTTPServer((host, port), IntentRequestHandler)

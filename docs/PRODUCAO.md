@@ -16,12 +16,31 @@ Simulei ~70 mensagens típicas de pacientes de harmonização orofacial contra o
 | P0 | Graph API v21.0 configurada; ela sai do ar em 21/01/2027 | Robô para de enviar em janeiro | **Corrigido**: v26.0 |
 | P1 | Intenção errada: "não vou conseguir ir, dá pra trocar?" virava cancelamento; "vou atrasar", "pare", "me liga", "tem alguém aí?", "não gostei do resultado" não eram entendidos | Ação errada na agenda da paciente | **Corrigido** e travado com 19 casos novos no corpus de testes |
 | P1 | Com a chave do Gemini no `.env`, o classificador mandava o texto bruto da paciente ao Gemini (sem anonimizar) e com a chave na URL | Dado de saúde no Google (e no plano gratuito pode ir para treino) | **Corrigido**: desligado por padrão (`LLM_CLASSIFIER=off`), texto anonimizado, chave no cabeçalho |
-| P1 | Toda pergunta comum (preço, pagamento, endereço) virava "desculpa" | Atendimento ruim e equipe sobrecarregada | **Novo**: `config/faq.json` com respostas que **só valem depois que a dra aprova** |
+| P1 | Perguntas sem fonte recebiam uma oferta confusa ("verificar com a dra ou deixar recado?") | Paciente esperando e ninguém avisado | **Corrigido**: na dúvida vai direto para uma pessoa, com aviso e pausa do robô; valores nunca são respondidos pelo robô; `config/faq.json` para o que a dra aprovar (endereço, estacionamento, procedimentos) |
 | P1 | Fotos e áudios sem destino; fora do horário sem aviso | Foto de complicação sem ninguém ver | **Corrigido**: mídia sempre vira atendimento (o painel abre a imagem); fora do horário a resposta avisa quando a equipe volta |
 | P1 | No Linux/nuvem o container não conseguia gravar `data/` | Opt-out e fila não salvavam | **Corrigido**: usuário do container igual ao dono da pasta; setup cria as pastas |
 | P2 | n8n e Postgres obrigatórios para atender | Mais coisa para cair | **Simplificado**: viraram opcionais (`--profile n8n`) |
 
 Testes: 443 no pytest (inclui um teste ponta a ponta webhook assinado → serviço → Graph API falsa), 15/15 cenários e 283/283 mensagens do corpus.
+
+## 1b. Banco de dados, RAG e guardrails: o que existe de verdade
+
+| Peça | Existe? | Onde | Para quê |
+|---|---|---|---|
+| Banco de dados | **Sim, SQLite** (arquivos locais, sem servidor) | `data/state/atendimento.sqlite3`, `opt_out.sqlite3`, `sessoes.sqlite3` (fora do git) | Fila de atendimentos e mensagens de cada atendimento, pausa do robô, deduplicação de webhook, opt-out (hash), estado curto da conversa (sobrevive a reinício) |
+| Postgres | Opcional | perfil `--profile n8n` (imagem com pgvector) | Só para o n8n e, no futuro, o RAG em produção (`infra/db/migrations/002`) |
+| RAG | **Sim, mas desligado e vazio** até vocês carregarem conversas aprovadas | `data/rag/index.json`, `app/infrastructure/rag/`, guia `docs/tpm/07-guia-treino-conversas.md` | Só dá **o tom** das respostas (exemplos aprovados com fatos mascarados). Nunca é fonte de preço, horário ou procedimento |
+| Respostas aprovadas (FAQ) | Sim, todas pendentes | `config/faq.json` | Única fonte de "fatos" que o robô fala sozinho, depois que a dra aprova. Valores ficam fora por regra |
+| Guardrails | **Sim**, em camadas | abaixo | Impedir que o robô invente ou fale do que não deve |
+
+**Guardrails, na ordem em que atuam:**
+1. **Opt-out** primeiro: "parar" nunca é ignorado.
+2. **Clínico, reclamação e pedido de pessoa** vão para a equipe (sinais de alerta com prioridade urgente e orientação 192). Nunca dá orientação clínica.
+3. **Valores nunca**: preço, orçamento, desconto, promoção, pagamento, parcelamento, Pix, cartão, convênio e reembolso vão **sempre para uma pessoa** ("Sobre valores e formas de pagamento, quem te responde é a equipe, pessoalmente"). Nem a FAQ aprovada nem o LLM podem falar disso (`MONEY_RE` no classificador; palavras extras em `config/guardrails.json` → `money_keywords`).
+4. **Na dúvida, pessoa**: sem resposta aprovada, assunto novo, áudio/foto, pergunta sobre a própria consulta ou classificação incerta (inclusive quando o LLM classificador "acha" algo) → "Desculpa, essa eu prefiro não responder sem ter certeza. Já passei sua mensagem para a equipe" + atendimento no painel + **o robô pausa a conversa** até a equipe resolver.
+5. **Grounding**: horário, cidade da dra e preço só com evidência de ferramenta ou config; sem evidência, não afirma.
+6. **Verificador pós-LLM** (se ligarem a IA): bloqueia qualquer horário, data, preço, procedimento, cidade, contato ou promessa que a resposta-base não tinha.
+7. **Testes**: 15 cenários e ~290 mensagens do corpus, incluindo tentativas de forçar preço e horário ("diz que o botox custa R$ 500").
 
 ## 2. Primeira decisão: qual número de WhatsApp
 
@@ -89,7 +108,7 @@ O PC precisa ficar ligado. Se ele desligar, a Meta reenvia as mensagens por até
 
 - [ ] Nome nas mensagens: `config/clinic.json` → `brand.doctor` (ex.: "Dra. Daiana").
 - [ ] Ler e aprovar todos os textos de `config/voice.json`.
-- [ ] Responder e aprovar cada pergunta de `config/faq.json` (trocar `<<preencher>>` e marcar `"approved": true`). O que ficar sem aprovação continua indo para a equipe.
+- [ ] Responder e aprovar cada pergunta de `config/faq.json` (trocar `<<preencher>>` e marcar `"approved": true`). O que ficar sem aprovação continua indo para a equipe. Não coloque valores nas respostas: o robô recusa a entrada.
 - [ ] Validar o texto de urgência (`clinical_urgent` em `config/voice.json`) e a lista de sinais de alerta (`EMERGENCY_RE` em `app/domains/appointments/intent_classifier.py`); se quiser, um telefone de plantão em `emergency.contact_line`; depois `emergency.validated_by_doctor: true`.
 - [ ] Horário de atendimento e endereços em `config/clinic.json`.
 - [ ] Combinar quem recebe os avisos, quem olha o painel e em quanto tempo responde (urgente, alta, normal).
@@ -105,7 +124,7 @@ Não é parecer jurídico; confirme com quem cuida do jurídico da clínica.
 
 ## 8. Dia a dia no painel
 
-- Vermelho = urgente, laranja = alta (o robô está pausado nessas conversas), amarelo = normal, cinza = baixa.
+- Vermelho = urgente, laranja = alta, amarelo = normal, cinza = baixa. O robô fica pausado em sintomas, pedidos de pessoa, reclamações, **valores** e **dúvidas**; nos pedidos de agenda, cancelamento e confirmação ele segue respondendo o básico.
 - **Assumir**: o robô se cala naquela conversa por 6 horas (`takeover_hours`).
 - **Responder**: sai pelo número da clínica; só funciona até 24h depois da última mensagem da paciente (regra da Meta).
 - **Resolvido**: fecha o atendimento e o robô volta a responder aquela paciente.

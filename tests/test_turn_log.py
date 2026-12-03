@@ -17,8 +17,10 @@ def test_number_is_masked():
 def test_trace_explains_each_decision():
     turn = process_turn("quanto custa o botox?", "5546999887766", store=InMemoryPatientCache())
     steps = {item["step"] for item in turn["trace"]}
-    assert {"classificar", "unidade", "fora do mapa"} <= steps
+    assert {"classificar", "unidade", "valores"} <= steps
     assert all(item["why"] for item in turn["trace"])
+    doubt = process_turn("asdf qwer", "5546999887766", store=InMemoryPatientCache())
+    assert "dúvida" in {item["step"] for item in doubt["trace"]}
 
 
 def test_jsonl_has_trace_and_no_message_text_by_default(tmp_path, monkeypatch):

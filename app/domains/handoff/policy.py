@@ -26,9 +26,10 @@ REASONS: Dict[str, tuple] = {
     "cancellation": ("Cancelamento", "normal", False),
     "confirmation": ("Confirmação ou aviso de atraso", "baixa", False),
     "presence_question": ("Pergunta onde a dra vai estar", "normal", False),
-    "own_appointment": ("Dúvida sobre consulta marcada", "normal", False),
-    "unanswered": ("Pergunta sem resposta automática", "normal", False),
-    "media": ("Mandou áudio, foto ou arquivo", "normal", False),
+    "own_appointment": ("Dúvida sobre consulta marcada", "normal", True),
+    "unanswered": ("Dúvida: o robô não tinha resposta segura", "normal", True),
+    "media": ("Mandou áudio, foto ou arquivo", "normal", True),
+    "money": ("Pergunta sobre valores, pagamento ou convênio", "normal", True),
 }
 
 
@@ -58,17 +59,13 @@ def action_for(turn: Dict[str, Any]) -> Optional[Action]:
         reason = escalation.get("reason") or "clinical"
         if reason == "clinical" and escalation.get("urgency") == "emergency":
             return _make("emergency")
+        if reason == "uncertain":
+            detail = escalation.get("detail")
+            return _make(detail if detail in ("media", "own_appointment") else "unanswered")
         if reason in REASONS:
             return _make(reason)
         return _make("human_requested")
     mode = handoff.get("mode")
-    if mode == "offer":
-        why = handoff.get("reason")
-        if why == "media":
-            return _make("media")
-        if why == "own_appointment":
-            return _make("own_appointment")
-        return _make("unanswered")
     if mode == "task":
         reason = handoff.get("reason")
         if reason in REASONS:

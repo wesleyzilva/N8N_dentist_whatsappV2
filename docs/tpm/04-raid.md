@@ -32,3 +32,4 @@ Atualizar ao fechar cada fase. Status: Aberto | Mitigando | Fechado.
 | Risk | Custo: Meta cobra mensagens de serviço após 1.000/mês por número desde 01/10/2026; sem cartão, para de entregar | Médio | Cadastrar pagamento no Billing Hub; agregação de rajadas reduz respostas | TPM | Aberto |
 | Dependency | Decisão do número (novo, coexistência via parceiro Meta, ou migrar) | Alto | Piloto com número novo; decidir com dados do painel | TPM + dona | Aberto |
 | Assumption | PC da clínica fica ligado 24h no piloto local | Médio | Migrar para VM em São Paulo após o piloto (docs/PRODUCAO.md §5) | DevOps | Não validado |
+| Decision | Robô nunca fala de valores; na dúvida, passa direto para uma pessoa (pedido do dono, 03/12/2026) | Alto | MONEY_RE + handoff 'money'; fluxo 'oferta' removido; dúvida = handoff com pausa | TPM | Fechado 2026-12-03 |

@@ -50,7 +50,7 @@ PHASES = {
     },
     5: {
         "nome": "Triagem e humana",
-        "modulos": ["app/domains/secretary/fallback.py", "escalation_reason/EMERGENCY_RE em intent_classifier.py",
+        "modulos": ["escalation_reason/EMERGENCY_RE/MONEY_RE em intent_classifier.py",
                     "app/domains/handoff/policy.py", "app/infrastructure/state/cases.py", "app/interfaces/attend.py",
                     "app/infrastructure/notify/notifier.py", "app/interfaces/http/painel.py", "app/domains/secretary/faq.py"],
         "testes": ["tests/test_atendimento.py"],

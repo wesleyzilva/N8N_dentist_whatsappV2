@@ -39,7 +39,11 @@
       "inchaço",
       "urgente",
       "desmaio"
-    ]
+    ],
+    "money_always_human": true,
+    "money_keywords": [],
+    "money_note": "Regra da clínica: o robô nunca fala de valores (preço, orçamento, desconto, pagamento, parcelamento, convênio). Essas mensagens vão direto para uma pessoa. A lista fixa está em intent_classifier.MONEY_RE; 'money_keywords' acrescenta palavras.",
+    "doubt_policy": "Sem resposta segura (sem FAQ aprovado, assunto novo, mídia, dúvida da classificação): não responde por conta própria; passa para a equipe e o robô pausa a conversa."
   },
   "intent_examples": {
     "CONFIRM": [

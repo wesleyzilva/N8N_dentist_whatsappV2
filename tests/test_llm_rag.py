@@ -104,7 +104,7 @@ def test_rag_retrieves_similar_examples_and_prompt_is_anonymized():
     )
     hits = store.search(fake.embed(["obrigada"])[0], top_k=1)
     assert hits[0]["id"] == "b"
-    msg = "oi, sou a Maria, meu cel 46 99911-2233"
+    msg = "tem horário amanhã? meu cel é 46 99911-2233"
     out = apply_llm(_turn(msg), msg, provider=fake, store=store, cfg=_cfg("shadow"))
     assert "99911-2233" not in fake.calls[-1]
     assert out["llm"]["check"]["ok"]  # fake devolve a própria base → passa

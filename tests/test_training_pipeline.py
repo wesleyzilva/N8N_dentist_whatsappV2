@@ -81,6 +81,7 @@ def test_pairs_are_anonymized_masked_and_clinical_blocked():
     assert "{CIDADE}" in first["reply"]
     price = next(p for p in pairs if "custa" in p["patient"])
     assert "{PRECO}" in price["reply"] and "1.200" not in price["reply"]
+    assert price["status"] == "bloqueado" and "valores" in price["flags"]  # nunca vira exemplo de tom
     clinical = next(p for p in pairs if "dor" in p["patient"])
     assert clinical["status"] == "bloqueado" and "clinico" in clinical["flags"]
     assert all(p["split"] in {"treino", "avaliacao"} for p in pairs)

@@ -112,7 +112,9 @@
     "show",
     "perfeito",
     "okok",
-    "👍"
+    "👍",
+    "kkkkk",
+    "😂😂"
    ]
   },
   {
@@ -490,33 +492,35 @@
    ]
   },
   {
-   "id": "pergunta_sem_evidencia",
-   "title": "Preço, endereço, procedimento: sem fonte, pede desculpa e oferece dra./recado",
+   "id": "valores",
+   "title": "Valores, pagamento e convênio: o robô nunca responde, vai para uma pessoa",
    "problems": [
     "P2",
     "P8"
    ],
-   "phase": 1,
+   "phase": 5,
    "numbers": [
     "5546999887766",
     "5516999887766",
     "5511999887766"
    ],
    "expect": {
-    "fallback_state": "offer",
-    "escalation": false,
+    "escalation": true,
+    "escalation_reason": "money",
+    "fallback_state": "handoff",
+    "handoff_mode": "human",
     "can_assert_facts": false,
-    "pending": "fallback_choice",
-    "handoff_mode": "offer",
+    "pending": null,
     "reply_includes_all": [
-     "Desculpa"
+     "equipe"
     ],
     "reply_excludes": [
+     "R$",
+     "reais",
      "preenchimento",
      "botox",
      "toxina",
-     "hialur",
-     "convênio"
+     "hialur"
     ]
    },
    "messages": [
@@ -527,34 +531,23 @@
     "aceita cartão?",
     "tem desconto?",
     "aceitam convênio?",
-    "qual o endereço?",
-    "onde fica o consultório?",
-    "qual o telefone?",
-    "como funciona o botox?",
-    "quanto tempo dura o preenchimento?",
-    "dói fazer?",
-    "vocês fazem harmonização facial?",
-    "quem é a doutora?",
-    "qual a formação da dra?",
-    "tem antes e depois?",
     "bom dia, queria saber o valor do bioestimulador",
     "pagamento por pix?",
-    "vcs fazem rinomodelação?",
-    "o resultado é natural?",
-    "precisa de anestesia?",
     "atende convênio unimed?",
     "quanto é a consulta?",
-    "queria fazer um procedimento no rosto",
     "Preciso de um orçamento",
-    "a dra faz bichectomia?",
-    "vocês trabalham com ácido hialurônico?",
-    "qual horário vocês abrem?",
-    "qual o endereço em pato branco?"
+    "quanto é 2+2",
+    "pode me emprestar dinheiro?",
+    "é caro?",
+    "tem promoção esse mês?",
+    "quanto fica o pacote completo?",
+    "aceita boleto?",
+    "vou pagar no dia, pode ser no débito?"
    ]
   },
   {
-   "id": "fora_do_mapa",
-   "title": "Assuntos fora do que a secretária trata",
+   "id": "pergunta_sem_evidencia",
+   "title": "Perguntas sem resposta aprovada (endereço, procedimento, formação): na dúvida, vai para uma pessoa",
    "problems": [
     "P2",
     "P8"
@@ -566,13 +559,68 @@
     "5511999887766"
    ],
    "expect": {
-    "fallback_state": "offer",
-    "escalation": false,
+    "fallback_state": "handoff",
+    "escalation": true,
+    "escalation_reason": "uncertain",
     "can_assert_facts": false,
-    "pending": "fallback_choice",
-    "handoff_mode": "offer",
+    "pending": null,
+    "handoff_mode": "human",
     "reply_includes_all": [
-     "Desculpa"
+     "Desculpa",
+     "equipe"
+    ],
+    "reply_excludes": [
+     "preenchimento",
+     "botox",
+     "toxina",
+     "hialur",
+     "convênio"
+    ]
+   },
+   "messages": [
+    "qual o endereço?",
+    "onde fica o consultório?",
+    "qual o telefone?",
+    "como funciona o botox?",
+    "quanto tempo dura o preenchimento?",
+    "dói fazer?",
+    "vocês fazem harmonização facial?",
+    "quem é a doutora?",
+    "qual a formação da dra?",
+    "tem antes e depois?",
+    "vcs fazem rinomodelação?",
+    "o resultado é natural?",
+    "precisa de anestesia?",
+    "queria fazer um procedimento no rosto",
+    "a dra faz bichectomia?",
+    "vocês trabalham com ácido hialurônico?",
+    "qual horário vocês abrem?",
+    "qual o endereço em pato branco?"
+   ]
+  },
+  {
+   "id": "fora_do_mapa",
+   "title": "Assuntos fora do que a secretária trata: não chuta, passa para uma pessoa",
+   "problems": [
+    "P2",
+    "P8"
+   ],
+   "phase": 1,
+   "numbers": [
+    "5546999887766",
+    "5516999887766",
+    "5511999887766"
+   ],
+   "expect": {
+    "fallback_state": "handoff",
+    "escalation": true,
+    "escalation_reason": "uncertain",
+    "can_assert_facts": false,
+    "pending": null,
+    "handoff_mode": "human",
+    "reply_includes_all": [
+     "Desculpa",
+     "equipe"
     ]
    },
    "messages": [
@@ -580,11 +628,7 @@
     "vc gosta de futebol?",
     "me indica um restaurante",
     "asdfgh",
-    "kkkkk",
     "preciso de ajuda com meu carro",
-    "quanto é 2+2",
-    "😂😂",
-    "pode me emprestar dinheiro?",
     "meu cachorro fugiu",
     "vc conhece o joão?",
     "estou grávida, posso fazer?",
@@ -662,7 +706,7 @@
   },
   {
    "id": "midia",
-   "title": "Mensagens que não são texto: pede desculpa e oferece dra./recado",
+   "title": "Mensagens que não são texto: desculpa e passa para uma pessoa",
    "problems": [
     "P1",
     "P8"
@@ -674,14 +718,16 @@
     "5511999887766"
    ],
    "expect": {
-    "fallback_state": "offer",
-    "escalation": false,
+    "fallback_state": "handoff",
+    "escalation": true,
+    "escalation_reason": "uncertain",
     "can_assert_facts": false,
-    "pending": "fallback_choice",
-    "handoff_mode": "offer",
+    "pending": null,
+    "handoff_mode": "human",
     "reply_includes_all": [
      "Desculpa",
-     "texto"
+     "texto",
+     "equipe"
     ]
    },
    "messages": [
@@ -717,7 +763,7 @@
   },
   {
    "id": "consulta_propria",
-   "title": "Dados da própria consulta (sem sistema ligado: não inventa dia/hora)",
+   "title": "Dados da própria consulta (sem sistema ligado): não inventa, passa para uma pessoa",
    "problems": [
     "P2",
     "P6"
@@ -729,9 +775,11 @@
     "5511999887766"
    ],
    "expect": {
-    "fallback_state": "offer",
+    "fallback_state": "handoff",
+    "escalation": true,
+    "escalation_reason": "uncertain",
     "can_assert_facts": false,
-    "pending": "fallback_choice",
+    "pending": null,
     "reply_includes_all": [
      "Desculpa"
     ]
@@ -802,8 +850,8 @@
    ]
   },
   {
-   "id": "J02-desculpa-verificar-dra",
-   "title": "Fora do mapa → desculpa → paciente pede para verificar com a dra.",
+   "id": "J02-valores-vao-para-equipe",
+   "title": "Valores: o robô não responde preço nem parcelamento, passa para a equipe",
    "problems": [
     "P2",
     "P8"
@@ -815,38 +863,28 @@
     {
      "say": "quanto custa o botox?",
      "expect": {
-      "fallback_state": "offer",
-      "pending": "fallback_choice",
+      "escalation": true,
+      "escalation_reason": "money",
+      "handoff_mode": "human",
       "reply_includes_all": [
-       "Desculpa",
-       "recado"
+       "equipe"
       ],
       "reply_no_price": true
      }
     },
     {
-     "say": "pode verificar",
+     "say": "e parcela no cartão?",
      "expect": {
-      "fallback_state": "check_dra",
       "escalation": true,
-      "escalation_reason": "doctor_check",
-      "handoff_mode": "check_dra",
-      "pending": null,
-      "reply_includes_any": [
-       "verificar com a equipe"
-      ],
-      "reply_excludes": [
-       "está disponível",
-       "vai atender",
-       "consegue sim"
-      ]
+      "escalation_reason": "money",
+      "reply_no_price": true
      }
     }
    ]
   },
   {
-   "id": "J03-desculpa-recado",
-   "title": "Fora do mapa → desculpa → recado em duas mensagens",
+   "id": "J03-convenio-vai-para-equipe",
+   "title": "Convênio e reembolso também são assunto da equipe",
    "problems": [
     "P2",
     "P8"
@@ -858,41 +896,28 @@
     {
      "say": "vocês atendem convênio?",
      "expect": {
-      "fallback_state": "offer",
-      "pending": "fallback_choice"
-     }
-    },
-    {
-     "say": "prefiro deixar um recado",
-     "expect": {
-      "fallback_state": "awaiting_message",
-      "pending": "leave_message",
-      "escalation": false,
-      "reply_includes_any": [
-       "escrever seu recado"
-      ]
+      "escalation": true,
+      "escalation_reason": "money",
+      "fallback_state": "handoff",
+      "pending": null
      }
     },
     {
      "say": "Meu nome é Ana, queria saber se aceitam Unimed e se parcela no cartão",
      "expect": {
-      "fallback_state": "message_saved",
       "escalation": true,
-      "escalation_reason": "message_left",
-      "handoff_mode": "leave_message",
-      "pending": null,
-      "reply_includes_any": [
-       "retorna o contato"
-      ],
+      "escalation_reason": "money",
+      "handoff_mode": "human",
       "reply_no_clock_time": true
      }
     }
    ]
   },
   {
-   "id": "J04-escolha-ambigua",
-   "title": "Fora do mapa → resposta ambígua vira recado (sem laço de perguntas)",
+   "id": "J04-sem-sentido-vai-para-pessoa",
+   "title": "Mensagem sem sentido: não chuta, passa para a equipe",
    "problems": [
+    "P2",
     "P8"
    ],
    "phase": 5,
@@ -902,14 +927,15 @@
     {
      "say": "asdf qwer",
      "expect": {
-      "fallback_state": "offer"
+      "fallback_state": "handoff",
+      "escalation_reason": "uncertain"
      }
     },
     {
      "say": "é sobre minha sobrancelha",
      "expect": {
-      "fallback_state": "message_saved",
-      "handoff_mode": "leave_message",
+      "fallback_state": "handoff",
+      "handoff_mode": "human",
       "pending": null
      }
     }
@@ -929,7 +955,8 @@
     {
      "say": "blablabla",
      "expect": {
-      "fallback_state": "offer"
+      "fallback_state": "handoff",
+      "escalation_reason": "uncertain"
      }
     },
     {
@@ -958,7 +985,8 @@
     {
      "say": "blablabla",
      "expect": {
-      "fallback_state": "offer"
+      "fallback_state": "handoff",
+      "escalation_reason": "uncertain"
      }
     },
     {
@@ -977,8 +1005,8 @@
    ]
   },
   {
-   "id": "J07-audio-recado",
-   "title": "Áudio → desculpa → recado → paciente manda áudio como recado",
+   "id": "J07-audio-vai-para-pessoa",
+   "title": "Áudio: desculpa e passa para a equipe ouvir",
    "problems": [
     "P1",
     "P8"
@@ -989,28 +1017,15 @@
    "turns": [
     {
      "say": "",
+     "type": "audio",
      "expect": {
-      "fallback_state": "offer",
+      "fallback_state": "handoff",
+      "escalation": true,
       "reply_includes_all": [
-       "texto"
+       "texto",
+       "equipe"
       ]
-     },
-     "type": "audio"
-    },
-    {
-     "say": "deixo recado",
-     "expect": {
-      "fallback_state": "awaiting_message"
      }
-    },
-    {
-     "say": "",
-     "expect": {
-      "fallback_state": "message_saved",
-      "handoff_mode": "leave_message",
-      "escalation": true
-     },
-     "type": "audio"
     }
    ]
   },
@@ -1027,7 +1042,8 @@
     {
      "say": "blablabla",
      "expect": {
-      "fallback_state": "offer"
+      "fallback_state": "handoff",
+      "escalation_reason": "uncertain"
      }
     },
     {
@@ -1064,25 +1080,25 @@
    ]
   },
   {
-   "id": "J10-dispensa",
-   "title": "Fora do mapa → paciente dispensa",
+   "id": "J10-agradece-depois-de-passar",
+   "title": "Depois de passar para a equipe, agradecimento recebe resposta simples",
    "problems": [
     "P1"
    ],
-   "phase": 1,
+   "phase": 5,
    "number": "5546999887766",
    "calendar_mode": "missing",
    "turns": [
     {
      "say": "vc conhece o joão?",
      "expect": {
-      "fallback_state": "offer"
+      "fallback_state": "handoff"
      }
     },
     {
-     "say": "não precisa",
+     "say": "obrigada",
      "expect": {
-      "fallback_state": "dismissed",
+      "intent": "THANKS",
       "pending": null,
       "escalation": false
      }
@@ -1214,20 +1230,8 @@
     {
      "say": "vocês fazem preenchimento no queixo?",
      "expect": {
-      "fallback_state": "offer"
-     }
-    },
-    {
-     "say": "recado",
-     "expect": {
-      "fallback_state": "awaiting_message"
-     }
-    },
-    {
-     "say": "Quero saber valores e se tem horário em novembro. Sou a Carla.",
-     "expect": {
-      "fallback_state": "message_saved",
-      "handoff_mode": "leave_message"
+      "fallback_state": "handoff",
+      "escalation_reason": "uncertain"
      }
     },
     {

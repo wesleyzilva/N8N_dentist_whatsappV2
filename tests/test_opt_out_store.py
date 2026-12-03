@@ -38,3 +38,19 @@ def test_is_opt_in_phrases():
     assert is_opt_in("Quero voltar a receber")
     assert not is_opt_in("oi")
     assert not is_opt_in("não quero receber")
+
+
+def test_sessions_survive_restart_and_expire(tmp_path):
+    from app.infrastructure.memory.patient_cache import SQLitePatientCache
+
+    path = str(tmp_path / "s.sqlite3")
+    first = SQLitePatientCache(path, ttl_seconds=60)
+    first.put(NUM, {"unit_id": "pato-branco", "unit_confirmed": True})
+    again = SQLitePatientCache(path, ttl_seconds=60)  # serviço reiniciou
+    assert again.get(NUM) == {"unit_id": "pato-branco", "unit_confirmed": True}
+    assert NUM not in open(path, "rb").read().decode("latin-1")  # só o hash do número
+    expired = SQLitePatientCache(path, ttl_seconds=0)
+    assert expired.get(NUM) is None
+    again.put(NUM, {"x": 1})
+    again.delete(NUM)
+    assert again.get(NUM) is None

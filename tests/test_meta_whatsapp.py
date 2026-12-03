@@ -88,11 +88,11 @@ def test_duplicate_delivery_is_answered_once():
     assert second["duplicates"] == ["wamid.DUP"]
 
 
-def test_audio_triggers_apology_and_offer_not_a_guess():
+def test_audio_goes_to_a_person_not_a_guess():
     audio = {"from": "5546999887766", "id": "wamid.AUD", "type": "audio", "audio": {"id": "MEDIA1", "mime_type": "audio/ogg"}}
     reply = handle(webhook([audio]))["replies"][0]
-    assert reply["turn"]["fallback"]["state"] == "offer"
-    assert "Desculpa" in reply["send_payload"]["text"]["body"]
+    assert reply["turn"]["fallback"]["state"] == "handoff"
+    assert "Desculpa" in reply["send_payload"]["text"]["body"] and "equipe" in reply["send_payload"]["text"]["body"]
     assert reply["handoff"]["media_type"] == "audio"
 
 
@@ -105,13 +105,13 @@ def test_interactive_button_reply_is_read_as_text():
     assert reply["intent"] == "RESCHEDULE"
 
 
-def test_fallback_conversation_through_meta_payloads_keeps_state():
+def test_money_and_doubt_go_to_a_person_through_meta_payloads():
     store = InMemoryPatientCache()
     first = handle(webhook([text_message("quanto custa o botox?", "wamid.1")]), store=store)["replies"][0]
-    assert first["turn"]["fallback"]["state"] == "offer"
-    second = handle(webhook([text_message("pode verificar", "wamid.2")]), store=store)["replies"][0]
-    assert second["handoff"]["mode"] == "check_dra"
-    assert second["escalation"]["reason"] == "doctor_check"
+    assert first["escalation"]["reason"] == "money" and first["handoff"]["mode"] == "human"
+    assert "R$" not in first["send_payload"]["text"]["body"]
+    second = handle(webhook([text_message("a dra faz bichectomia?", "wamid.2")]), store=store)["replies"][0]
+    assert second["escalation"]["reason"] == "uncertain" and second["turn"]["fallback"]["state"] == "handoff"
 
 
 def _serve():

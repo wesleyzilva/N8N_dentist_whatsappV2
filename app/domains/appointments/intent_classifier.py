@@ -49,6 +49,17 @@ _ACK = re.compile(
     r"isso mesmo|pode ser|uhum|aham|nao|negativo|vou sim|com certeza|claro|claro que sim)[\s,!.]*$"
 )
 
+_LAUGH = re.compile(r"^(?:k+|(?:ha){2,}h?|(?:he){2,}|(?:rs){1,}|(?:hue){2,})[\s!.]*$")
+
+
+def _emoji_only(text: str) -> bool:
+    """Só emoji (😂, ❤️...): reação, não pergunta. Pontuação sozinha ('?') não entra: vai para a equipe."""
+    chars = [c for c in text if not c.isspace()]
+    return bool(chars) and all(unicodedata.category(c) in ("So", "Sk", "Mn", "Cf") for c in chars) and any(
+        unicodedata.category(c) == "So" for c in chars
+    )
+
+
 # Clínico: palavra inteira (evita 'adorei' casar com 'dor').
 CLINICAL_RE = re.compile(
     r"\b(?:dor(?:es)?|doendo|(?:meu|minha|o|a)\s+\w+\s+doi|doi (?:muito|demais|bastante|mto|forte)|inchad\w*|inchac\w*|inflam\w*|"
@@ -98,6 +109,24 @@ def is_clinical_text(message: str, extra_keywords: list[str] | None = None) -> b
         if key and re.search(rf"\b{re.escape(key)}\w*", text) and key not in {"dor"}:
             return True
     return False
+
+
+# Valores e dinheiro: o robô NUNCA fala disso. Vai sempre para uma pessoa da equipe.
+MONEY_RE = re.compile(
+    r"(?:\bquanto (?:custa|cobra|cobram|fica|sai|seria|e|eh|ta|esta|vale)\b|\bvalor(?:es)?\b|\bprec(?:o|os|inho)\b|\borcamento\w*|"
+    r"\bcust(?:a|am|o|os|aria)\b(?! (?:a|pra|para) \w+(?:ar|er|ir)\b)|\bdesconto\w*|\bpromoc\w*|\bpromo\b|\bparcel\w*|\bpix\b|\bcartao\b|\bcredito\b|\bdebito\b|"
+    r"\bboleto\w*|\bdinheiro\b|\b(?:forma|formas|condicao|condicoes|meio|meios) de pagamento\b|\bpagamento\w*|\bpagar\b|"
+    r"\bconvenio\w*|\bplano de saude\b|\bunimed\b|\breembols\w*|\bnota fiscal\b|\btaxa\b|\bsinal\b de (?:reserva|pagamento)|"
+    r"r\$|\b\d+[.,]?\d* ?reais\b|\bbarat\w*|\bcaros?\b|\bcarissim\w*)"
+)
+
+
+def is_money_topic(message: str, extra_keywords: list[str] | None = None) -> bool:
+    """Preço, pagamento, convênio, desconto... (regra: o robô não fala de valores)."""
+    text = fold(message)
+    if MONEY_RE.search(text):
+        return True
+    return any(fold(k) and re.search(rf"\b{re.escape(fold(k))}", text) for k in (extra_keywords or []))
 
 
 def asks_own_appointment(message: str) -> bool:
@@ -252,7 +281,7 @@ def classify_intent(message: str) -> Dict[str, str]:
             return {"intent": "THANKS", "confidence": "high"}
         core = rest
 
-    if _ACK.match(core):
+    if _ACK.match(core) or _LAUGH.match(core) or _emoji_only(core):
         return {"intent": "ACK", "confidence": "high"}
 
     if _OWN_APPOINTMENT.search(core):

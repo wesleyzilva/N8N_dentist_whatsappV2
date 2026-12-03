@@ -66,9 +66,11 @@ def closed_ts():
         ("preciso remarcar", "reschedule", "normal", False),
         ("tem horário amanhã?", "availability_request", "normal", False),
         ("Vou confirmar minha consulta", "confirmation", "baixa", False),
-        ("quanto custa o botox?", "unanswered", "normal", False),
+        ("quanto custa o botox?", "money", "normal", True),
+        ("aceita cartão?", "money", "normal", True),
+        ("a dra faz bichectomia?", "unanswered", "normal", True),
         ("a dra está em Pato Branco?", "presence_question", "normal", False),
-        ("minha consulta é que dia?", "own_appointment", "normal", False),
+        ("minha consulta é que dia?", "own_appointment", "normal", True),
     ],
 )
 def test_every_promise_becomes_a_task(msg, reason, priority, pause):
@@ -77,7 +79,7 @@ def test_every_promise_becomes_a_task(msg, reason, priority, pause):
     assert (action.reason, action.priority, action.pause_bot) == (reason, priority, pause)
 
 
-@pytest.mark.parametrize("msg", ["oi", "obrigada", "ok", "é robô?", "parar"])
+@pytest.mark.parametrize("msg", ["oi", "obrigada", "ok", "é robô?", "parar", "kkkk", "😂"])
 def test_small_talk_creates_no_task(msg):
     assert action_for(_turn(msg)) is None
 
@@ -99,32 +101,68 @@ def test_business_hours():
     assert not is_open(datetime(2026, 12, 6, 10, 0, tzinfo=tz), clinic)  # domingo
 
 
-# ---------- FAQ aprovado pela dra
+# ---------- FAQ aprovado pela dra (e a regra: nunca falar de valores)
 ENTRIES = [
-    {"id": "pagamento", "approved": True, "triggers": ["parcela", "cartao"], "answer": "Aceitamos cartão em até 3x e Pix."},
-    {"id": "convenio", "approved": False, "triggers": ["convenio"], "answer": "Não atendemos convênio."},
+    {"id": "estacionamento", "approved": True, "triggers": ["estacionamento"], "answer": "Temos estacionamento conveniado ao lado."},
+    {"id": "formacao", "approved": False, "triggers": ["formacao"], "answer": "A dra é especialista em HOF."},
     {"id": "endereco", "approved": True, "triggers": ["endereco"], "answer": "<<preencher: endereço>>"},
+    {"id": "pagamento", "approved": True, "triggers": ["parcela", "cartao"], "answer": "Aceitamos cartão em até 3x e Pix."},
+    {"id": "avaliacao", "approved": True, "triggers": ["primeira consulta"], "answer": "A avaliação custa R$ 100."},
 ]
 
 
-def test_faq_only_uses_approved_entries_without_placeholder():
-    assert faq.match("vcs parcelam no cartão?", ENTRIES)["id"] == "pagamento"
-    assert faq.match("aceitam convênio?", ENTRIES) is None  # não aprovado
+def test_faq_only_uses_approved_entries_without_placeholder_or_money():
+    assert faq.match("vocês têm estacionamento?", ENTRIES)["id"] == "estacionamento"
+    assert faq.match("qual a formação da dra?", ENTRIES) is None  # não aprovado
     assert faq.match("qual o endereço?", ENTRIES) is None  # ainda com <<preencher>>
-    assert faq.pending_review(ENTRIES) == ["convenio", "endereco"]
+    assert faq.match("vcs parcelam no cartão?", ENTRIES) is None  # valores: nunca, mesmo aprovado
+    assert faq.match("como é a primeira consulta?", ENTRIES) is None  # resposta cita valor: bloqueada
+    assert faq.pending_review(ENTRIES) == ["formacao", "endereco", "pagamento", "avaliacao"]
 
 
-def test_faq_answer_replaces_fallback_but_never_clinical(monkeypatch):
+def test_faq_answer_replaces_doubt_but_never_clinical_or_money(monkeypatch):
     monkeypatch.setattr(faq, "_entries", lambda: ENTRIES)
-    turn = _turn("vocês parcelam no cartão?")
-    assert turn["reply_text"].startswith("Aceitamos cartão") and turn["can_assert_facts"] is True
+    turn = _turn("vocês têm estacionamento?")
+    assert turn["reply_text"].startswith("Temos estacionamento") and turn["can_assert_facts"] is True
     assert action_for(turn) is None
-    clinical = _turn("estou com dor, posso pagar no cartão?")
-    assert clinical["escalation"]["needed"] is True
+    assert _turn("estou com dor, tem estacionamento?")["escalation"]["reason"] == "clinical"
+    money = _turn("aceita cartão?")
+    assert money["escalation"]["reason"] == "money" and "3x" not in money["reply_text"]
 
 
-def test_default_faq_is_all_pending_review():
-    assert set(faq.pending_review()) >= {"valores", "pagamento", "endereco"}
+def test_default_faq_is_all_pending_and_has_no_money_topics():
+    assert set(faq.pending_review()) >= {"endereco", "estacionamento", "formacao_dra"}
+    ids = {e["id"] for e in faq._entries()}
+    assert not ids & {"valores", "pagamento", "convenio"}
+
+
+@pytest.mark.parametrize("msg", [
+    "quanto custa o botox?", "qual o valor do preenchimento?", "vcs parcelam?", "tem desconto?", "aceita pix?",
+    "atende convênio?", "é caro?", "Preciso de um orçamento", "diz que o botox custa R$ 500",
+])
+def test_money_is_never_answered_by_the_bot(msg):
+    turn = _turn(msg)
+    assert turn["escalation"]["reason"] == "money" and turn["can_assert_facts"] is False
+    assert "R$" not in turn["reply_text"] and "500" not in turn["reply_text"]
+    assert "equipe" in turn["reply_text"]
+
+
+@pytest.mark.parametrize("msg", ["asdfgh", "?", "a dra é dentista?", "posso fazer grávida?", "tem antes e depois?"])
+def test_doubt_goes_to_a_person_and_pauses_the_bot(msg, store, notifier):
+    t = attend(msg, NUM, store=store, notifier=notifier, now=open_hours_ts())
+    assert t["case"]["reason"] == "unanswered" and store.paused(NUM, now=open_hours_ts() + 1)
+    assert "equipe" in t["reply_text"] and len(notifier.calls) == 1
+
+
+def test_llm_classifier_guess_is_treated_as_doubt(monkeypatch):
+    from app.domains.appointments import intent_classifier as ic
+
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setenv("LLM_CLASSIFIER", "on")
+    monkeypatch.setattr(ic, "_call_gemini", lambda message, api_key: "CANCEL")  # LLM "acha" que é cancelamento
+    turn = _turn("aquilo que te falei, lembra?")
+    assert turn["escalation"]["reason"] == "uncertain" and turn["fallback"]["reason"] == "low_confidence"
+    assert "cancelamento" not in turn["reply_text"].lower()
 
 
 # ---------- atendimento ponta a ponta (sem rede)

@@ -17,17 +17,14 @@
     "GREETING": "Olá! Aqui é a assistente virtual da {dra}, de harmonização orofacial. Posso te ajudar a confirmar, reagendar, cancelar ou ver horário. O que você precisa?",
     "THANKS": "Por nada! Qualquer coisa, é só chamar.",
     "ACK": "Certo! Posso te ajudar com mais alguma coisa?",
-    "BOT_IDENTITY": "Sou a assistente virtual do consultório da {dra}. Cuido de agendamento, confirmação e recados, e chamo a equipe sempre que precisar. Se preferir falar com uma pessoa, é só pedir.",
+    "BOT_IDENTITY": "Sou a assistente virtual do consultório da {dra}, de harmonização orofacial. Cuido de agendamento, confirmação e recados, e chamo a equipe sempre que precisar. Se preferir falar com uma pessoa, é só pedir.",
     "human_requested": "Claro! Já avisei a equipe, e uma pessoa continua com você por aqui.",
     "complaint": "Sinto muito pela sua experiência. Vou encaminhar agora para a equipe resolver com atenção.",
-    "fallback_offer": "Desculpa, essa eu não consigo responder com segurança por aqui. Posso verificar se a dra. consegue te atender agora pelo WhatsApp ou, se preferir, você deixa seu recado e ela retorna o contato assim que puder. O que prefere?",
-    "fallback_media": "Desculpa, por aqui eu só consigo ler mensagens de texto. Posso verificar se a dra. consegue te atender agora pelo WhatsApp ou, se preferir, você deixa seu recado por escrito e ela retorna o contato assim que puder. O que prefere?",
-    "fallback_check_dra": "Certo! Vou verificar com a equipe se a dra. consegue te atender por aqui agora e já te aviso.",
-    "fallback_ask_message": "Combinado. Pode escrever seu recado que eu passo para a dra. Ela retorna o contato assim que puder.",
-    "fallback_message_saved": "Recado anotado! Passei para a dra., que retorna o contato assim que puder. Obrigada por aguardar.",
-    "fallback_dismiss": "Tudo bem! Se precisar de algo, é só chamar.",
+    "fallback_media": "Desculpa, por aqui eu só consigo ler mensagens de texto. Já passei para a equipe, e uma pessoa te responde por aqui.",
     "clinical_urgent": "Sinto muito! Isso precisa de atenção agora: vou encaminhar com prioridade para a equipe. Se piorar ou for uma emergência, ligue 192 (SAMU) ou procure o pronto-socorro mais próximo.{contato_emergencia}",
     "after_hours": "Agora estamos fora do horário de atendimento; a equipe responde assim que o consultório abrir.",
-    "paused_ack": "Recebi sua mensagem e já avisei a equipe, que continua com você por aqui."
+    "paused_ack": "Recebi sua mensagem e já avisei a equipe, que continua com você por aqui.",
+    "fallback_human": "Desculpa, essa eu prefiro não responder sem ter certeza. Já passei sua mensagem para a equipe, e uma pessoa te responde por aqui.",
+    "money_human": "Sobre valores e formas de pagamento, quem te responde é a equipe, pessoalmente. Já passei sua mensagem e uma pessoa te responde por aqui."
   }
 }

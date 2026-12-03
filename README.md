@@ -38,6 +38,7 @@ WhatsApp (Meta) → /meta/webhook (200 na hora, junta rajada) → turno ─► r
                                       verificador barra horário/preço/cidade/procedimento/conselho inventado → senão template
 ```
 Escalonamento clínico, pedido de humana e opt-out **nunca** passam pelo LLM.
+**Valores (preço, pagamento, convênio) o robô nunca responde, e na dúvida ele não chuta:** os dois casos vão direto para uma pessoa.
 Toda resposta que promete ação ("passei para a equipe") abre um atendimento no **painel** e avisa a equipe (Telegram/WhatsApp);
 quando uma pessoa assume, o robô se cala naquela conversa.
 
