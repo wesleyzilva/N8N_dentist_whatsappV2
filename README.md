@@ -4,6 +4,9 @@ Secretária digital no WhatsApp do consultório de **harmonização orofacial** 
 Código migrado do projeto original (todos os testes verdes) + **Fase 7: LLM Gemini + RAG treinado com conversas reais do Zap**.
 Você atua como **TPM**: especifica, prioriza, delega aos agentes e valida gates.
 
+> **Para atender pacientes de verdade (local primeiro, depois nuvem): [`docs/PRODUCAO.md`](docs/PRODUCAO.md).**
+> Painel da recepção em http://localhost:8001/painel · diagnóstico: `python -m scripts.doctor`.
+
 ## Comece aqui
 1. [`docs/tpm/00-papel-do-tpm.md`](docs/tpm/00-papel-do-tpm.md) — rotina e responsabilidades
 2. [`docs/tpm/01-trilha-de-reconstrucao.md`](docs/tpm/01-trilha-de-reconstrucao.md) — fases 0–7 e estado atual
@@ -12,20 +15,22 @@ Você atua como **TPM**: especifica, prioriza, delega aos agentes e valida gates
 5. [`docs/tpm/02-mapa-pos-projeto.md`](docs/tpm/02-mapa-pos-projeto.md) — material da pós por fase
 6. [`specs/`](specs/) — spec/plan/tasks por fase (Spec-Driven Development)
 
-## Rodar (3 comandos)
+## Rodar
 ```powershell
-.\setup.ps1                                  # Windows (Mac/Linux: ./setup.sh): .venv, .env com segredos, deps, testes
-python -m scripts.doctor                     # o que falta configurar, fase a fase
-docker compose up -d --build                 # n8n + Postgres(pgvector) + serviço Python
+.\setup.ps1                                  # Windows (Mac/Linux: ./setup.sh): .venv, .env com senhas, deps, testes
+docker compose up -d --build                 # serviço (canal Meta + fila + painel); n8n é opcional: --profile n8n
+python -m scripts.smoke_meta "quero cancelar" # simula a Meta; o atendimento aparece em /painel
+python -m scripts.doctor                     # o que falta para atender pacientes reais
 ```
-Outros: `npm run console` (painel do TPM) · `python -m scripts.rebuild_check --ate 7` (contrato por fase) ·
-`python -m scripts.google_oauth` (agenda real) · `python -m app.interfaces.cli.treino --help` (conversas → RAG).
+Outros: `docker compose --profile tunnel up -d` (HTTPS local via Cloudflare) · `python -m scripts.backup` ·
+`npm run console` (painel do TPM) · `python -m scripts.rebuild_check --ate 7` · `python -m scripts.google_oauth` ·
+`python -m app.interfaces.cli.treino --help` (conversas → RAG).
 
 **Reconstruir do zero:** [`docs/RECONSTRUIR.md`](docs/RECONSTRUIR.md).
 
 ## Como a IA entra (sem alucinar)
 ```
-WhatsApp (Meta) → n8n → /turn ─► regras + grounding (fatos só de config/calendário) ─► resposta-base (template)
+WhatsApp (Meta) → /meta/webhook (200 na hora, junta rajada) → turno ─► regras + grounding (fatos só de config/calendário) ─► resposta-base (template)
                                                                                     │
                     LLM_MODE=off ───────────────────────────────────────────────────┤ (padrão)
                     LLM_MODE=shadow → Gemini reescreve, paciente recebe o template, comparação em logs/shadow.jsonl
@@ -33,6 +38,8 @@ WhatsApp (Meta) → n8n → /turn ─► regras + grounding (fatos só de config
                                       verificador barra horário/preço/cidade/procedimento/conselho inventado → senão template
 ```
 Escalonamento clínico, pedido de humana e opt-out **nunca** passam pelo LLM.
+Toda resposta que promete ação ("passei para a equipe") abre um atendimento no **painel** e avisa a equipe (Telegram/WhatsApp);
+quando uma pessoa assume, o robô se cala naquela conversa.
 
 ## Estrutura
 ```

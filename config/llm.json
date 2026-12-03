@@ -13,10 +13,25 @@
     "min_score": 0.55
   },
   "rewrite_intents": [
-    "GREETING", "THANKS", "ACK", "BOT_IDENTITY", "QUESTION", "UNKNOWN",
-    "CONFIRM", "RESCHEDULE", "CANCEL", "AVAILABILITY", "LOCATION", "DISMISS"
+    "GREETING",
+    "THANKS",
+    "ACK",
+    "BOT_IDENTITY",
+    "QUESTION",
+    "UNKNOWN",
+    "CONFIRM",
+    "RESCHEDULE",
+    "CANCEL",
+    "AVAILABILITY",
+    "LOCATION",
+    "DISMISS"
   ],
-  "never_rewrite": ["OPT_OUT", "ESCALATE", "LEAVE_MESSAGE", "CHECK_DRA"],
+  "never_rewrite": [
+    "OPT_OUT",
+    "ESCALATE",
+    "LEAVE_MESSAGE",
+    "CHECK_DRA"
+  ],
   "shadow_log_path": "logs/shadow.jsonl",
   "system_rules": [
     "Você é a secretária virtual de um consultório de harmonização orofacial (não é dentista geral), com unidades em Pato Branco e São Carlos.",
@@ -26,5 +41,7 @@
     "Se a RESPOSTA-BASE faz uma pergunta, a sua resposta também faz a mesma pergunta.",
     "Nos exemplos, {HORARIO}, {PRECO}, {DATA}, {DIA}, {CIDADE} e {PROCEDIMENTO} são dados ocultos: nunca escreva esses marcadores nem invente valores para eles.",
     "Responda só com o texto da mensagem, em português do Brasil, curto, sem markdown."
-  ]
+  ],
+  "classify_fallback": false,
+  "classify_fallback_note": "Quando true, mensagens que as regras não entendem vão (anonimizadas) ao Gemini só para escolher a intenção. Use só com o Gemini pago."
 }

@@ -1,16 +1,20 @@
 from typing import Any, Dict, List, Optional
 
 from app.domains.appointments.intent_classifier import (
+    asks_own_appointment,
     classify_intent,
     escalation_reason,
     is_clinical_text,
+    is_emergency_text,
 )
 from app.domains.guardrails.grounding import allowed_claims
 from app.domains.locations.resolver import resolve_unit
 from app.domains.patients.session import city_for_unit, merge_session, session_brief
+from app.domains.secretary import faq as faq_answers
 from app.domains.secretary import fallback
 from app.domains.secretary.voice import render_reply
 from app.infrastructure.config.config_loader import (
+    load_clinic,
     load_guardrails,
     load_session,
     load_voice,
@@ -51,6 +55,23 @@ def _requested_claims(intent: str) -> List[str]:
     if intent == "LOCATION":
         return ["doctor_presence_city"]
     return []
+
+
+def apply_brand(text: str) -> str:
+    """Troca {dra}, {clinica} e {contato_emergencia} pelos dados de config/clinic.json."""
+    if not text or "{" not in text:
+        return text
+    clinic = load_clinic()
+    brand = clinic.get("brand") or {}
+    emergency = (clinic.get("emergency") or {}).get("contact_line") or ""
+    values = {
+        "{dra}": brand.get("doctor") or "dra.",
+        "{clinica}": brand.get("clinic_name") or "consultório",
+        "{contato_emergencia}": (" " + emergency.strip()) if emergency.strip() else "",
+    }
+    for key, value in values.items():
+        text = text.replace(key, value)
+    return text
 
 
 class _Turn:
@@ -95,7 +116,7 @@ class _Turn:
             "availability_evidence": evidence.get("availability_slots") or "missing",
             "allowed_claims": claims,
             "escalation": escalation,
-            "reply_text": reply,
+            "reply_text": apply_brand(reply),
             "can_assert_facts": bool(can_assert),
             "tool_status": tool_status or _idle_tool_status(self.calendar),
             "session": {
@@ -172,18 +193,29 @@ def process_turn(
 
     if intent == "ESCALATE" or clinical:
         reason = escalation_reason(message) if intent == "ESCALATE" or clinical else "clinical"
-        template = {"clinical": "clinical_escalate", "human_requested": "human_requested", "complaint": "complaint"}[reason]
+        urgent = reason == "clinical" and is_emergency_text(message)
+        template = "clinical_urgent" if urgent else {"clinical": "clinical_escalate", "human_requested": "human_requested", "complaint": "complaint"}[reason]
         session["pending"] = None
         cache.put(whatsapp_number, session)
-        turn.note("escalar", reason, "pedido clínico, reclamação ou de atendimento humano: a equipe assume")
+        turn.note(
+            "escalar",
+            f"{reason} (urgente)" if urgent else reason,
+            "sinal de alerta: equipe com prioridade e orientação de emergência (192)" if urgent
+            else "pedido clínico, reclamação ou de atendimento humano: a equipe assume",
+        )
+        escalation = {"needed": True, "reason": reason}
+        handoff = {"mode": "escalate", "reason": reason, "message": message if not is_media else None}
+        if urgent:
+            escalation["urgency"] = "emergency"
+            handoff["urgency"] = "emergency"
         return turn.build(
             intent="ESCALATE" if not clinical else intent,
             confidence="high",
             unit=unit,
             session=session,
-            reply=templates[template],
-            escalation={"needed": True, "reason": reason},
-            handoff={"mode": "escalate", "reason": reason, "message": message if not is_media else None},
+            reply=templates.get(template) or templates["clinical_escalate"],
+            escalation=escalation,
+            handoff=handoff,
         )
 
     # Paciente respondendo à oferta de desculpa (verificar com a dra. | deixar recado).
@@ -267,10 +299,29 @@ def process_turn(
                 },
             )
 
-    # Fora do que sei tratar: desculpa + oferta (sem afirmar nada sobre a dra.).
+    # Pergunta com resposta aprovada pela dra (config/faq.json): é fato de config, não chute.
     open_question = intent == "QUESTION" and not _is_bare_question(message)
+    if not is_media and (intent == "UNKNOWN" or open_question):
+        entry = faq_answers.match(message)
+        if entry:
+            session["pending"] = None
+            cache.put(whatsapp_number, session)
+            turn.note("faq", entry.get("id"), "resposta aprovada pela dra em config/faq.json")
+            return turn.build(
+                intent="QUESTION",
+                confidence="high",
+                unit=unit,
+                session=session,
+                reply=entry["answer"],
+                claims={"allowed": [f"faq:{entry.get('id')}"], "blocked": [], "action_if_blocked": "respond", "can_assert_facts": True},
+                evidence={"faq": entry.get("id")},
+                can_assert=True,
+            )
+
+    # Fora do que sei tratar: desculpa + oferta (sem afirmar nada sobre a dra.).
     if is_media or intent == "UNKNOWN" or open_question:
-        reason = "media" if is_media else ("no_evidence" if open_question else "unmapped")
+        own = (not is_media) and asks_own_appointment(message)
+        reason = "media" if is_media else ("own_appointment" if own else ("no_evidence" if open_question else "unmapped"))
         session["pending"] = fallback.PENDING_CHOICE
         cache.put(whatsapp_number, session)
         turn.note(
@@ -339,7 +390,20 @@ def process_turn(
         claims=claims,
         evidence=evidence,
         tool_status=tool_status,
+        handoff=_task_for(intent, evidence),
     )
+
+
+def _task_for(intent: str, evidence: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """Pedido que só uma pessoa conclui hoje (sem escrita na agenda até a Fase 4): vira tarefa da equipe."""
+    reason = {
+        "CONFIRM": "confirmation",
+        "CANCEL": "cancellation",
+        "RESCHEDULE": "reschedule",
+        "AVAILABILITY": "availability_offered" if evidence.get("availability_slots") else "availability_request",
+        "LOCATION": None if evidence.get("doctor_presence_city") else "presence_question",
+    }.get(intent)
+    return {"mode": "task", "reason": reason, "message": None} if reason else None
 
 
 def _is_bare_question(message: str) -> bool:

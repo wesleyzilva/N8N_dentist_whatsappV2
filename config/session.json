@@ -30,7 +30,8 @@
     "descadastre",
     "nao quero receber",
     "não quero receber",
-    "opt out"
+    "opt out",
+    "pare"
   ],
   "fallback_choice": {
     "check_dra": [

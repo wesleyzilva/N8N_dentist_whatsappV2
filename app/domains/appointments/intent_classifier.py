@@ -46,23 +46,36 @@ _EMOJI_THANKS = re.compile(r"^\W*(?:🙏|❤|😍|😊|😁|🥰)")
 _PRAISE = re.compile(r"^(?:adorei|amei|gostei|excelente|maravilhos\w*|otimo|top|nota 10|(?:o )?atendimento (?:foi )?(?:otimo|excelente|perfeito))\b")
 _ACK = re.compile(
     r"^(?:\W*(?:👍|👌|🆗)\W*|(?:ok)+|okay|certo|beleza|blz|combinado|entendi|entendido|tudo bem|ta bom|ta certo|show|perfeito|sim|isso|"
-    r"isso mesmo|pode ser|uhum|aham|nao|negativo)[\s,!.]*$"
+    r"isso mesmo|pode ser|uhum|aham|nao|negativo|vou sim|com certeza|claro|claro que sim)[\s,!.]*$"
 )
 
 # Clínico: palavra inteira (evita 'adorei' casar com 'dor').
 CLINICAL_RE = re.compile(
-    r"\b(?:dor(?:es)?|doendo|(?:meu|minha|o|a)\s+\w+\s+doi|inchad\w*|inchac\w*|inflam\w*|piorand\w*|sangr\w*|febre|sintoma\w*|"
-    r"vermelh\w*|roxo|hematoma|necrose|alergi\w*|coceira|infec\w*|pus|emergencia|urgente|urgencia|desmai\w*|"
-    r"formigamento|dormente|assimetri\w*|caro[cç]o|endureci\w*)\b"
+    r"\b(?:dor(?:es)?|doendo|(?:meu|minha|o|a)\s+\w+\s+doi|doi (?:muito|demais|bastante|mto|forte)|inchad\w*|inchac\w*|inflam\w*|"
+    r"piorand\w*|sangr\w*|febre|sintoma\w*|vermelh\w*|roxo|roxa|arroxead\w*|hematoma|necrose|alergi\w*|coceira|infec\w*|pus|"
+    r"emergencia|urgente|urgencia|desmai\w*|formigamento|dormente|dormencia|assimetri\w*|caro[cç]o|endureci\w*|"
+    r"bolinh\w*|bolha\w*|nodul\w*|calombo\w*|esbranquic\w*|palid\w*|ficou branc\w*|(?:pele|labio|regiao|nariz|rosto) (?:esta |ta |ficou )?branc\w*|"
+    r"manchad\w*|mancha (?:roxa|escura|branca)|visao|enxerg\w*|vista (?:embacada|turva)|embacad\w*|vendo turvo|falta de ar|dificuldade (?:de|pra|para) respirar|"
+    r"garganta fechando|nao consigo (?:abrir o olho|respirar))\b"
+)
+# Subconjunto que pede ação imediata (ex.: oclusão vascular após preenchimento, alergia grave).
+# Validar a lista com a dra antes de produção.
+EMERGENCY_RE = re.compile(
+    r"\b(?:emergencia|urgente|urgencia|desmai\w*|febre|necrose|pus|esbranquic\w*|palid\w*|ficou branc\w*|"
+    r"(?:pele|labio|regiao|nariz|rosto) (?:esta |ta |ficou )?branc\w*|mancha (?:roxa|escura|branca)|arroxead\w*|visao|enxerg\w*|"
+    r"vista (?:embacada|turva)|embacad\w*|vendo turvo|falta de ar|dificuldade (?:de|pra|para) respirar|garganta fechando|nao consigo (?:abrir o olho|respirar)|"
+    r"muita dor|dor (?:forte|intensa|insuportavel)|doi (?:muito|demais|bastante|mto|forte)|doendo muito|sangr\w* muito)\b"
 )
 HUMAN_RE = re.compile(
     r"(?:humano|atendente|pessoa de verdade|falar com (?:uma |a |alguem|algu[eé]m|gente|a dra|a doutora|a dr)|"
     r"falar com (?:a )?(?:dra|doutora|daiana)|chama (?:a )?(?:dra|doutora|alguem)|quero (?:a )?(?:dra|doutora)\b|"
-    r"passa (?:pra|para) (?:dra|doutora|alguem)|gerente|responsavel)"
+    r"passa (?:pra|para) (?:dra|doutora|alguem)|gerente|responsavel|me (?:liga|ligue|ligar)\b|liga (?:pra|para) mim|"
+    r"tem alguem (?:ai|ae|aqui|me atendendo)|alguem (?:pode|poderia|consegue) me (?:atender|responder|ajudar)|alguem me (?:atende|responde))"
 )
 COMPLAINT_RE = re.compile(
     r"(?:absurdo|pessim\w*|horrivel|inaceitavel|reembols\w*|dinheiro de volta|processo|procon|reclam\w*|"
-    r"esperando h[aá]|ninguem me (?:atende|responde)|incompetente|descaso|vergonha|enganad\w*)"
+    r"esperando h[aá]|ninguem me (?:atende|responde)|incompetente|descaso|vergonha|enganad\w*|nao gostei|insatisfeit\w*|"
+    r"(?:resultado|labio|boca|rosto|nariz) ficou (?:feio|horrivel|torto|estranho|errado|exagerado)|deu (?:tudo )?errado)"
 )
 BOT_RE = re.compile(
     r"(?:\brobo\w*|\bbot\b|\bia\b|inteligencia artificial|(?:voce|vc|tu|ce)\s*(?:e|eh)\s+(?:um |uma )?(?:humano|humana|pessoa|gente|real)|"
@@ -87,6 +100,16 @@ def is_clinical_text(message: str, extra_keywords: list[str] | None = None) -> b
     return False
 
 
+def asks_own_appointment(message: str) -> bool:
+    """Pergunta sobre a própria consulta já marcada (dia, hora, levar acompanhante...)."""
+    return bool(_OWN_APPOINTMENT.search(fold(message)))
+
+
+def is_emergency_text(message: str) -> bool:
+    """Sinais de alerta que pedem contato imediato (subconjunto do clínico)."""
+    return bool(EMERGENCY_RE.search(fold(message)))
+
+
 def escalation_reason(message: str) -> str:
     """clinical | human_requested | complaint (clínico tem prioridade; depois reclamação)."""
     text = fold(message)
@@ -99,8 +122,30 @@ def escalation_reason(message: str) -> str:
     return "clinical"
 
 
+def llm_classifier_enabled() -> bool:
+    """O classificador por LLM é opcional e desligado por padrão (LGPD e custo).
+
+    Liga com LLM_CLASSIFIER=on no .env ou "classify_fallback": true em config/llm.json.
+    Use só com o Gemini pago (no gratuito o Google pode usar os textos para treinar).
+    """
+    env = os.getenv("LLM_CLASSIFIER", "").lower()
+    if env in {"1", "on", "true", "yes"}:
+        return True
+    if env in {"0", "off", "false", "no"}:
+        return False
+    try:
+        from app.infrastructure.config.config_loader import load_json
+
+        return bool(load_json("llm.json").get("classify_fallback", False))
+    except Exception:
+        return False
+
+
 def _call_gemini(message: str, api_key: str) -> str:
-    prompt = f"""Classifique a intenção desta mensagem de WhatsApp de um consultório de harmonização orofacial: "{message}".
+    from app.domains.training.anonymizer import anonymize  # nunca manda dado pessoal ao LLM
+
+    safe = anonymize(message)[:500]
+    prompt = f"""Classifique a intenção desta mensagem de WhatsApp de um consultório de harmonização orofacial: "{safe}".
 Responda APENAS uma destas opções:
 - RESCHEDULE (quer remarcar ou mudar dia/horário)
 - CANCEL (quer cancelar ou não vai conseguir ir)
@@ -112,8 +157,8 @@ Responda APENAS uma destas opções:
 - OPT_OUT (parar de receber mensagens ou sair)
 - UNKNOWN (texto aleatório)
 Resposta:"""
-
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key={api_key}"
+    model = os.getenv("GEMINI_MODEL") or "gemini-flash-latest"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     payload = {
         "contents": [{"parts": [{"text": prompt}]}],
         "generationConfig": {"temperature": 0.0, "maxOutputTokens": 10},
@@ -121,7 +166,7 @@ Resposta:"""
     req = urllib.request.Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
+        headers={"Content-Type": "application/json", "x-goog-api-key": api_key},  # chave no cabeçalho, nunca na URL
     )
     with urllib.request.urlopen(req, timeout=3) as response:
         data = json.loads(response.read().decode("utf-8"))
@@ -136,19 +181,33 @@ _RULES = [
     ("OPT_OUT", r"(?:\bsair\b|(?:parar|pare|para) de (?:me )?(?:receber|enviar|mandar)|nao quero (?:mais )?receber|cancelar cadastro|"
                 r"descadastr\w*|opt-?out|\bstop\b|me tire|me tira da lista|nao me (?:mande|envie|chame))"),
     ("RESCHEDULE", r"(?:reagend\w*|remarc\w*|mudar (?:o |a |de )?(?:dia|horario|data|consulta|atendimento)|"
-                   r"trocar (?:o |a |de )?(?:dia|horario|data)|adiar|antecipar|passar (?:pra|para) (?:outro|outra)|outro (?:dia|horario))"),
+                   r"trocar (?:o |a |de )?(?:dia|horario|data)|adiar|antecipar|passar (?:pra|para) (?:outro|outra)|outro (?:dia|horario)|"
+                   r"(?:da|tem como|posso|pode|consigo|daria|teria como) (?:pra |para )?(?:trocar|mudar)\b|"
+                   r"passar (?:a consulta |o horario |o atendimento )?(?:pra|para) (?:o dia|a semana|semana que vem|proxima|segunda|terca|quarta|quinta|sexta|sabado|amanha|depois))"),
     ("CANCEL", r"(?:cancel\w*|desmarc\w*|nao vou (?:conseguir|poder|comparecer|ir)|nao (?:consigo|posso) (?:ir|comparecer|vir)|"
                r"nao vou mais|vou (?:ter que )?faltar|nao vai dar|desisti|desistir)"),
     ("CONFIRM", r"(?:confirm\w*|cheguei|estou a caminho|to a caminho|vou chegar|atrasad\w*|chegando|vou me atrasar|estarei presente|"
-                r"estarei ai|to indo)"),
+                r"estarei ai|to indo|atrasar\w*|atraso\b|chego em \d+)"),
 ]
 # Dados da consulta que o paciente já tem: sem sistema de agendamento ligado, não há fonte para responder.
 _OWN_APPOINTMENT = re.compile(
     r"(?:(?:minha|meu) (?:consulta|horario|atendimento|avaliacao|agendamento).{0,25}(?:que dia|que horas|qual|quando|onde)|"
     r"(?:qual|que) (?:o |a )?(?:horario|dia|hora).{0,20}(?:minha|meu)|esqueci (?:o |a )?(?:horario|dia|hora|consulta)|"
-    r"(?:nao )?(?:recebi|chegou).{0,15}lembrete)"
+    r"(?:nao )?(?:recebi|chegou).{0,15}lembrete|"
+    r"tenho (?:uma )?(?:consulta|horario|avaliacao|atendimento|procedimento|retorno) (?:marcad\w*|agendad\w*))"
 )
+_HOURS = re.compile(
+    r"(?:que horas (?:voces |vcs )?(?:abre|abrem|fecha|fecham|funciona|funcionam)|horario de (?:funcionamento|atendimento)|"
+    r"qual (?:o )?horario (?:que )?(?:voces |vcs )?(?:abrem|abre|fecham|fecha|funcionam|funciona))"
+)
+_EXPLICIT_BOOK = re.compile(r"(?:quero|queria|gostaria de|preciso|vou|quer) (?:agendar|marcar)\b")
+_PRICE_WORDS = re.compile(r"(?:quanto|valor|preco|orcamento|custa)")
 _ASKS_SLOT = re.compile(r"(?:tem|ha|existe|sobrou|abriu)\s+(?:algum |um )?(?:horario|vaga|encaixe)|horario livre|vaga livre")
+_ADDRESS = re.compile(r"(?:endereco|onde fica|como chego|como chegar|localizacao|estacionamento|ponto de referencia|qual a rua|google maps)")
+_SELF_INTRO = re.compile(
+    r"^(?:aqui e (?:a |o )?|sou (?:a |o )?|me chamo |meu nome e )[a-z]+(?: [a-z]+){0,3}"
+    r"(?:,? (?:sou )?(?:paciente|cliente)(?: da (?:dra|doutora|clinica)| de voces)?)?[\s.!,]*$"
+)
 _LOCATION = re.compile(
     r"(?:sao carlos|pato branco|(?:onde|em que cidade|qual cidade).{0,25}(?:dra|doutora|esta|atende|atendendo))"
 )
@@ -199,6 +258,9 @@ def classify_intent(message: str) -> Dict[str, str]:
     if _OWN_APPOINTMENT.search(core):
         return {"intent": "QUESTION", "confidence": "high"}
 
+    if _HOURS.search(core):
+        return {"intent": "QUESTION", "confidence": "high"}
+
     if _ASKS_SLOT.search(core):
         return {"intent": "AVAILABILITY", "confidence": "high"}
 
@@ -206,26 +268,37 @@ def classify_intent(message: str) -> Dict[str, str]:
         if re.search(pattern, core):
             return {"intent": intent, "confidence": "high"}
 
+    if _ADDRESS.search(core):
+        return {"intent": "QUESTION", "confidence": "high"}
+
     if _LOCATION.search(core) and not _AVAIL_BLOCK.search(core):
         return {"intent": "LOCATION", "confidence": "high"}
 
     if BARE_QUESTION_RE.match(core):
         return {"intent": "QUESTION", "confidence": "high"}
 
+    if _EXPLICIT_BOOK.search(core) and not _PRICE_WORDS.search(core):
+        return {"intent": "AVAILABILITY", "confidence": "high"}
+
     if _AVAIL.search(core) and not _is_price_or_topic(core):
         return {"intent": "AVAILABILITY", "confidence": "high"}
+
+    if _SELF_INTRO.match(core):
+        return {"intent": "GREETING", "confidence": "medium"}
 
     if _QUESTION.search(core):
         return {"intent": "QUESTION", "confidence": "high"}
 
     api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
-    if api_key:
+    if api_key and llm_classifier_enabled():
         try:
             gemini_intent = _call_gemini(message, api_key)
             if gemini_intent != "UNKNOWN":
                 return {"intent": gemini_intent, "confidence": "medium"}
-        except Exception as exc:
-            print(f"[Gemini Classifier Warning]: {exc}")
+        except Exception as exc:  # LLM fora do ar: segue com UNKNOWN (fluxo seguro)
+            import logging
+
+            logging.getLogger("secretaria").warning("classificador LLM indisponível: %s", exc)
 
     return {"intent": "UNKNOWN", "confidence": "low"}
 

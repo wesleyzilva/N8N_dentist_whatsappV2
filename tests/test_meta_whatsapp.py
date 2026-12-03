@@ -142,6 +142,7 @@ def test_http_webhook_verification(monkeypatch):
 
 def test_http_webhook_requires_signature_when_secret_is_set(monkeypatch):
     monkeypatch.setenv("META_APP_SECRET", "app-secret")
+    monkeypatch.setenv("CHANNEL_MODE", "n8n")  # modo antigo: o n8n recebe as respostas para enviar
     monkeypatch.delenv("SIMULATION_ENABLED", raising=False)
     body = json.dumps(webhook([text_message("oi", "wamid.SIG")])).encode("utf-8")
     server = _serve()

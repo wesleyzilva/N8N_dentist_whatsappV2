@@ -1,0 +1,12 @@
+{
+  "description": "Regras da fila de atendimento humano e do canal da Meta. Horas e minutos podem ser ajustados sem mexer no código.",
+  "takeover_hours": 6,
+  "human_reply_pause_hours": 8,
+  "notify_repeat_minutes": 10,
+  "paused_ack_after_minutes": 30,
+  "emergency_repeat_minutes": 30,
+  "retention_days": 90,
+  "aggregate_seconds": 6,
+  "aggregate_max_seconds": 20,
+  "after_hours_note": true
+}

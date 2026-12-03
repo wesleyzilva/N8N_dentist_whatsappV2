@@ -25,3 +25,10 @@ Atualizar ao fechar cada fase. Status: Aberto | Mitigando | Fechado.
 | Risk | Opt-out perdido quando a sessão expira | Alto | `opt_out_store.py` (SQLite com hash + sal); silêncio até opt-in explícito | Security | Fechado 2026-11-15 |
 | Dependency | Credencial Google (OAuth Desktop + refresh token) para a Fase 3 | Alto | Cliente pronto; `python -m scripts.google_oauth` gera o token | TPM | Aberto |
 | Assumption | Workflows n8n escritos à mão importam e rodam sem ajuste | Médio | Validar no n8n real (Raw Body + credencial Header Auth) | DevOps | Não validado |
+| Issue | Respostas prometiam ação ("anotei", "vou registrar o cancelamento", "já te retorno") sem avisar ninguém | Alto | Fila de atendimento + avisos + textos honestos (docs/PRODUCAO.md §1) | Dev | Fechado 2026-12-02 |
+| Risk | Sinal de alerta pós-procedimento sem prioridade (ex.: pele branca e dor intensa) | Alto | EMERGENCY_RE + aviso urgente + orientação 192; **dra precisa validar** | Voice + dra | Mitigando |
+| Risk | Robô e equipe respondendo ao mesmo tempo | Médio | Pausa por conversa (escalada, painel, eco do app) | Dev | Fechado 2026-12-02 |
+| Issue | Graph API v21.0 configurada (removida em 21/01/2027) | Alto | Padrão v26.0 | DevOps | Fechado 2026-12-02 |
+| Risk | Custo: Meta cobra mensagens de serviço após 1.000/mês por número desde 01/10/2026; sem cartão, para de entregar | Médio | Cadastrar pagamento no Billing Hub; agregação de rajadas reduz respostas | TPM | Aberto |
+| Dependency | Decisão do número (novo, coexistência via parceiro Meta, ou migrar) | Alto | Piloto com número novo; decidir com dados do painel | TPM + dona | Aberto |
+| Assumption | PC da clínica fica ligado 24h no piloto local | Médio | Migrar para VM em São Paulo após o piloto (docs/PRODUCAO.md §5) | DevOps | Não validado |

@@ -2,7 +2,7 @@
 
 Só traduz formatos: payload do webhook -> mensagens do paciente; resposta da secretária ->
 corpo do POST /{phone_number_id}/messages. Nenhuma regra de unidade, agenda ou tom mora aqui.
-O envio de fato (HTTP para o Graph API com o token) fica no n8n.
+O envio de fato fica em app/infrastructure/meta/sender.py (modo direto) ou no n8n (modo n8n).
 
 Referências do formato: webhook `entry[].changes[].value.messages[]` e `statuses[]`;
 verificação por GET com `hub.mode`, `hub.verify_token` e `hub.challenge`;
@@ -53,21 +53,40 @@ def _text_of(message: Dict[str, Any]) -> Optional[str]:
     return None
 
 
+MEDIA_TYPES = {"image", "audio", "video", "document", "sticker"}
+
+
 def parse_inbound(payload: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
-    """Extrai mensagens do paciente. Atualizações de status e reações são separadas."""
+    """Extrai mensagens do paciente. Status, reações e ecos do app (coexistência) vêm separados."""
     messages: List[Dict[str, Any]] = []
     statuses: List[Dict[str, Any]] = []
     silent: List[Dict[str, Any]] = []
+    echoes: List[Dict[str, Any]] = []
     for entry in payload.get("entry") or []:
         for change in entry.get("changes") or []:
-            if change.get("field") not in (None, "messages"):
-                continue
+            field = change.get("field")
             value = change.get("value") or {}
             phone_number_id = (value.get("metadata") or {}).get("phone_number_id")
+            if field == "smb_message_echoes":
+                # A equipe respondeu pelo app WhatsApp Business (número em coexistência).
+                for echo in value.get("message_echoes") or []:
+                    echoes.append(
+                        {
+                            "message_id": echo.get("id"),
+                            "to": echo.get("to"),
+                            "type": echo.get("type"),
+                            "text": _text_of(echo),
+                            "phone_number_id": phone_number_id,
+                        }
+                    )
+                continue
+            if field not in (None, "messages"):
+                continue
             names = {c.get("wa_id"): (c.get("profile") or {}).get("name") for c in value.get("contacts") or []}
             statuses.extend(value.get("statuses") or [])
             for message in value.get("messages") or []:
                 kind = message.get("type") or "unsupported"
+                media = message.get(kind) if kind in MEDIA_TYPES and isinstance(message.get(kind), dict) else {}
                 item = {
                     "message_id": message.get("id"),
                     "from": message.get("from"),
@@ -76,9 +95,11 @@ def parse_inbound(payload: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:
                     "phone_number_id": phone_number_id,
                     "type": kind,
                     "text": _text_of(message),
+                    "media_id": media.get("id"),
+                    "caption": media.get("caption"),
                 }
                 (silent if kind in SILENT_TYPES else messages).append(item)
-    return {"messages": messages, "statuses": statuses, "silent": silent}
+    return {"messages": messages, "statuses": statuses, "silent": silent, "echoes": echoes}
 
 
 def build_text_message(to: str, body: str, reply_to: Optional[str] = None) -> Dict[str, Any]:

@@ -1,0 +1,32 @@
+# Camada da nuvem por cima do docker-compose.yml da raiz: HTTPS automático com Caddy.
+#
+#   docker compose -f docker-compose.yml -f infra/cloud/compose.cloud.yml up -d --build
+#
+# Pré-requisitos: VM Linux com Docker, portas 80 e 443 abertas, DNS do PUBLIC_DOMAIN apontando
+# para o IP da VM. O Caddy emite e renova o certificado sozinho.
+
+services:
+  caddy:
+    image: caddy:${CADDY_VERSION:-2}
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      PUBLIC_DOMAIN: ${PUBLIC_DOMAIN:?defina PUBLIC_DOMAIN no .env (ex.: secretaria.suaclinica.com.br)}
+      PAINEL_ALLOWED_IPS: ${PAINEL_ALLOWED_IPS:-0.0.0.0/0 ::/0}
+    volumes:
+      - ./infra/cloud/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      intent-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+  intent-service:
+    environment:
+      PAINEL_PUBLIC_URL: https://${PUBLIC_DOMAIN:-localhost}/painel
+
+volumes:
+  caddy-data:
+  caddy-config:

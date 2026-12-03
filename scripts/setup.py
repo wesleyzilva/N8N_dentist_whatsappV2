@@ -19,6 +19,8 @@ GENERATE = {
     "N8N_ENCRYPTION_KEY": lambda: secrets.token_hex(24),
     "META_VERIFY_TOKEN": lambda: secrets.token_urlsafe(24),
     "OPT_OUT_SALT": lambda: secrets.token_hex(16),
+    "PAINEL_PASSWORD": lambda: secrets.token_urlsafe(12),
+    "API_TOKEN": lambda: secrets.token_urlsafe(24),
 }
 
 
@@ -84,9 +86,9 @@ def main(argv=None) -> int:
         print("  pip falhou; no Linux tente: pip install --break-system-packages -r requirements-dev.txt")
 
     step("Pastas locais (fora do git)")
-    for d in ["data/conversas-brutas", "data/state", "logs"]:
+    for d in ["data/conversas-brutas", "data/state", "data/backups", "logs"]:
         (ROOT / d).mkdir(parents=True, exist_ok=True)
-    print("  data/conversas-brutas, data/state, logs")
+    print("  data/conversas-brutas, data/state, data/backups, logs")
 
     if not args.sem_testes:
         step("Testes")
@@ -94,10 +96,12 @@ def main(argv=None) -> int:
         print("  verde" if rc == 0 else "  há testes vermelhos: veja acima")
 
     step("Próximos passos")
-    print("  python -m scripts.doctor                    # o que falta configurar, por fase")
+    print("  Senha do painel: veja PAINEL_PASSWORD no .env (usuário: equipe)")
+    print("  python -m scripts.doctor                    # o que falta para atender pacientes reais")
     print("  npm run console                             # painel do TPM (http://localhost:4173)")
-    print("  docker compose up -d --build                # n8n + Postgres + serviço Python")
-    print("  docs/RECONSTRUIR.md                         # roteiro para reconstruir do zero")
+    print("  docker compose up -d --build                # serviço Python (n8n é opcional: --profile n8n)")
+    print("  python -m scripts.smoke_meta \"quero cancelar\"  # simula a Meta e veja o atendimento no painel")
+    print("  docs/PRODUCAO.md                            # passo a passo: local primeiro, depois nuvem")
     return 0
 
 

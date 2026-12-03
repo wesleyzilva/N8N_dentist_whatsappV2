@@ -27,10 +27,11 @@ PHASES = {
         "modulos": ["app/domains/appointments/intent_classifier.py", "app/domains/guardrails/grounding.py", "app/domains/secretary/",
                     "app/domains/patients/session.py", "app/infrastructure/memory/patient_cache.py",
                     "app/interfaces/http/intent_service.py", "app/interfaces/meta/whatsapp_cloud.py", "app/interfaces/n8n/",
-                    "app/infrastructure/observability/turn_log.py", "workflows/"],
+                    "app/infrastructure/observability/turn_log.py", "app/interfaces/meta/channel.py",
+                    "app/infrastructure/meta/sender.py", "workflows/"],
         "testes": ["tests/test_classify_intent.py", "tests/test_corpus.py", "tests/test_grounding.py", "tests/test_secretary_voice.py",
                    "tests/test_turn.py", "tests/test_http_turn.py", "tests/test_meta_whatsapp.py", "tests/test_n8n_grounded_reply.py",
-                   "tests/test_turn_log.py"],
+                   "tests/test_turn_log.py", "tests/test_meta_channel.py"],
     },
     2: {
         "nome": "Unidade e presença",
@@ -49,8 +50,10 @@ PHASES = {
     },
     5: {
         "nome": "Triagem e humana",
-        "modulos": ["app/domains/secretary/fallback.py", "escalation_reason em intent_classifier.py"],
-        "testes": [],
+        "modulos": ["app/domains/secretary/fallback.py", "escalation_reason/EMERGENCY_RE em intent_classifier.py",
+                    "app/domains/handoff/policy.py", "app/infrastructure/state/cases.py", "app/interfaces/attend.py",
+                    "app/infrastructure/notify/notifier.py", "app/interfaces/http/painel.py", "app/domains/secretary/faq.py"],
+        "testes": ["tests/test_atendimento.py"],
     },
     6: {
         "nome": "Compliance e produção",

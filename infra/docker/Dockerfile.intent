@@ -1,18 +1,23 @@
-# Serviço de intenção/turno da secretária (app.interfaces.http.intent_service)
+# Serviço da secretária (app.interfaces.http.intent_service): canal Meta, painel e fila.
 # Sem segredos na imagem: toda configuração entra por variável de ambiente.
-ARG PYTHON_VERSION=3.14
+ARG PYTHON_VERSION=3.12
 FROM python:${PYTHON_VERSION}-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PORT=8001
+    PORT=8001 \
+    TZ=America/Sao_Paulo
 
 WORKDIR /srv/app
 COPY . .
 
-# O serviço atual usa só a biblioteca padrão; se um dia houver requirements.txt, ele é instalado.
-RUN if [ -f requirements.txt ]; then pip install --no-cache-dir -r requirements.txt; fi \
- && useradd --system --no-create-home appuser
+# Só biblioteca padrão hoje; se surgir requirements.txt, ele é instalado.
+# tzdata garante o fuso de São Paulo para o horário de atendimento.
+RUN pip install --no-cache-dir tzdata \
+ && if [ -f requirements.txt ]; then pip install --no-cache-dir -r requirements.txt; fi \
+ && useradd --system --uid 10001 --no-create-home appuser \
+ && mkdir -p /srv/app/data/state /srv/app/logs \
+ && chown -R appuser /srv/app/data /srv/app/logs
 
 USER appuser
 EXPOSE 8001

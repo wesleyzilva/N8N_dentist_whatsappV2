@@ -1,0 +1,65 @@
+{
+  "description": "Respostas aprovadas pela dra. O robô só usa uma entrada com \"approved\": true e sem marcador <<preencher>>. Sem entrada aprovada, a pergunta vai para a equipe (nunca inventa preço, endereço ou procedimento). 'triggers' são trechos da mensagem do paciente, sem acento e em minúsculas.",
+  "entries": [
+    {
+      "id": "valores",
+      "approved": false,
+      "triggers": ["quanto custa", "quanto fica", "quanto sai", "quanto e o", "quanto e a", "qual o valor", "qual valor", "valor do", "valor da", "valores", "preco", "orcamento"],
+      "answer": "Os valores dependem de cada caso e são passados na avaliação com a dra. Quer que eu peça para a equipe ver um horário de avaliação pra você?"
+    },
+    {
+      "id": "pagamento",
+      "approved": false,
+      "triggers": ["parcela", "parcelam", "parcelamento", "cartao", "pix", "forma de pagamento", "formas de pagamento", "pagamento"],
+      "answer": "<<preencher: formas de pagamento aceitas e se parcela no cartão>>"
+    },
+    {
+      "id": "convenio",
+      "approved": false,
+      "triggers": ["convenio", "plano de saude", "unimed", "reembolso do plano"],
+      "answer": "<<preencher: ex.: Os atendimentos são particulares, não trabalhamos com convênio.>>"
+    },
+    {
+      "id": "endereco",
+      "approved": false,
+      "triggers": ["endereco", "onde fica", "como chego", "como chegar", "localizacao", "qual a rua", "google maps"],
+      "answer": "<<preencher: Pato Branco: rua, número, bairro. São Carlos: rua, número, bairro.>>"
+    },
+    {
+      "id": "estacionamento",
+      "approved": false,
+      "triggers": ["estacionamento", "onde estaciono", "tem vaga pra carro"],
+      "answer": "<<preencher: estacionamento próprio, conveniado ou rua>>"
+    },
+    {
+      "id": "horario_funcionamento",
+      "approved": false,
+      "triggers": ["que horas abre", "que horas abrem", "que horas fecha", "horario de funcionamento", "horario de atendimento", "horario voces abrem", "horario abrem"],
+      "answer": "<<preencher: dias e horários de atendimento de cada unidade>>"
+    },
+    {
+      "id": "procedimentos",
+      "approved": false,
+      "triggers": ["quais procedimentos", "que procedimentos", "quais tratamentos", "o que voces fazem", "o que a dra faz", "trabalham com"],
+      "answer": "<<preencher: lista de procedimentos que a dra realiza>>"
+    },
+    {
+      "id": "dor_procedimento",
+      "approved": false,
+      "triggers": ["doi fazer", "doi?", "machuca", "precisa de anestesia", "tem anestesia"],
+      "answer": "<<preencher: como a dra cuida do conforto (anestesia, etc.)>>"
+    },
+    {
+      "id": "avaliacao",
+      "approved": false,
+      "triggers": ["como funciona a avaliacao", "como funciona a consulta", "primeira consulta", "primeira vez", "e so avaliacao"],
+      "answer": "<<preencher: como é a primeira avaliação, duração e se tem custo>>"
+    },
+    {
+      "id": "formacao_dra",
+      "approved": false,
+      "triggers": ["formacao", "e dentista", "quem e a dra", "quem e a doutora", "especialista", "cro"],
+      "answer": "<<preencher: formação e registro profissional da dra>>"
+    }
+  ]
+}

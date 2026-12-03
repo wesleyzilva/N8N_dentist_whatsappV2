@@ -1,21 +1,97 @@
-# Secretária WhatsApp: stack única "local primeiro, pronta para a nuvem" (card A8).
+# Secretária WhatsApp: a mesma stack roda no PC da clínica e numa VM na nuvem.
 #
-# Uso:   docker compose up -d --build        (lê o .env da raiz)
-# Parar: docker compose down                 (NUNCA use -v: apaga os volumes)
+# Local (só o robô):          docker compose up -d --build
+# Local + túnel HTTPS:        docker compose --profile tunnel up -d --build
+# Com n8n (opcional):         docker compose --profile n8n up -d --build
+# Nuvem (HTTPS com Caddy):    docker compose -f docker-compose.yml -f infra/cloud/compose.cloud.yml up -d --build
+# Parar:                      docker compose down          (NUNCA use -v: apaga os volumes)
 #
-# Regras:
-#   * tudo que muda de ambiente vem do .env (nenhuma senha ou chave fixa aqui: card A3);
-#   * os serviços se falam pelo NOME (postgres, intent-service);
-#   * volumes com os mesmos nomes do compose antigo (n8n-db, n8n-data): dados reaproveitados.
+# Tudo que muda de ambiente vem do .env. Nenhuma senha ou chave fica escrita aqui.
 
 services:
+  intent-service:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.intent
+    # Mesmo usuário do dono da pasta no Linux (na nuvem o ./data precisa ser gravável). No Windows tanto faz.
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"
+    environment:
+      PORT: 8001
+      TZ: ${TZ:-America/Sao_Paulo}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      TURN_LOG_PATH: ${TURN_LOG_PATH:-}
+      API_TOKEN: ${API_TOKEN:-}
+      SIMULATION_ENABLED: ${SIMULATION_ENABLED:-}
+      # Só para teste local sem a chave da Meta (smoke_meta). Nunca em produção.
+      META_ALLOW_UNSIGNED: ${META_ALLOW_UNSIGNED:-}
+      # Canal WhatsApp Cloud API (Meta). direct = o Python recebe e responde; n8n = fluxo antigo.
+      CHANNEL_MODE: ${CHANNEL_MODE:-direct}
+      META_VERIFY_TOKEN: ${META_VERIFY_TOKEN:-}
+      META_APP_SECRET: ${META_APP_SECRET:-}
+      META_ACCESS_TOKEN: ${META_ACCESS_TOKEN:-}
+      META_PHONE_NUMBER_ID: ${META_PHONE_NUMBER_ID:-}
+      META_API_VERSION: ${META_API_VERSION:-v26.0}
+      # Fila de atendimento e avisos à equipe
+      PAINEL_USER: ${PAINEL_USER:-equipe}
+      PAINEL_PASSWORD: ${PAINEL_PASSWORD:-}
+      PAINEL_PUBLIC_URL: ${PAINEL_PUBLIC_URL:-http://localhost:8001/painel}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      STAFF_WHATSAPP: ${STAFF_WHATSAPP:-}
+      STAFF_ALERT_TEMPLATE: ${STAFF_ALERT_TEMPLATE:-}
+      STAFF_ALERT_TEMPLATE_LANG: ${STAFF_ALERT_TEMPLATE_LANG:-pt_BR}
+      NOTIFY_INCLUDE_TEXT: ${NOTIFY_INCLUDE_TEXT:-0}
+      # Agenda (Fase 3): CALENDAR_MODE=google liga o Google Calendar real
+      CALENDAR_MODE: ${CALENDAR_MODE:-missing}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_REFRESH_TOKEN: ${GOOGLE_REFRESH_TOKEN:-}
+      GOOGLE_CALENDAR_PATO_BRANCO: ${GOOGLE_CALENDAR_PATO_BRANCO:-}
+      GOOGLE_CALENDAR_SAO_CARLOS: ${GOOGLE_CALENDAR_SAO_CARLOS:-}
+      # IA (Fase 7) — só com o Gemini pago (no gratuito o Google pode usar os textos)
+      LLM_MODE: ${LLM_MODE:-off}
+      LLM_CLASSIFIER: ${LLM_CLASSIFIER:-off}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-latest}
+      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
+      # LGPD (Fase 6)
+      OPT_OUT_SALT: ${OPT_OUT_SALT:?defina OPT_OUT_SALT no .env (rode o setup)}
+    volumes:
+      - ./config:/srv/app/config:ro     # editar textos, FAQ e horários sem rebuild (reinicie o serviço)
+      - ./data:/srv/app/data            # fila de atendimento, opt-out, índice RAG (fora do git)
+      - ./logs:/srv/app/logs
+    ports:
+      # Só na própria máquina: painel em http://localhost:8001/painel. A internet chega pelo túnel ou pelo Caddy.
+      - "127.0.0.1:8001:8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # Túnel HTTPS para a Meta alcançar o PC da clínica sem abrir porta no roteador.
+  # Cloudflare Zero Trust > Networks > Tunnels: crie o túnel, copie o token para CLOUDFLARE_TUNNEL_TOKEN
+  # e aponte o hostname público para http://intent-service:8001 (caminhos /meta/webhook e /painel).
+  tunnel:
+    image: cloudflare/cloudflared:${CLOUDFLARED_VERSION:-latest}
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      intent-service:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ---------- Opcional: n8n para automações laterais (lembretes, relatórios). Não é preciso para atender.
   postgres:
-    # Postgres 15 + extensão pgvector (RAG em produção: infra/db/migrations/002). Mesma major do volume atual.
-    image: pgvector/pgvector:pg15
+    image: pgvector/pgvector:pg15  # Postgres 15 + pgvector (RAG em produção: infra/db/migrations/002)
+    profiles: ["n8n"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-n8n}
-      # Só vale na criação do volume. Volume existente mantém a senha antiga (ALTER USER para trocar).
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
       POSTGRES_DB: ${POSTGRES_DB:-n8n}
       TZ: ${TZ:-America/Sao_Paulo}
     volumes:
@@ -27,73 +103,28 @@ services:
       retries: 10
     restart: unless-stopped
 
-  intent-service:
-    build:
-      context: .
-      dockerfile: infra/docker/Dockerfile.intent
-    environment:
-      PORT: 8001
-      TZ: ${TZ:-America/Sao_Paulo}
-      LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      TURN_LOG_PATH: ${TURN_LOG_PATH:-}
-      # Canal Meta
-      META_VERIFY_TOKEN: ${META_VERIFY_TOKEN:-}
-      META_APP_SECRET: ${META_APP_SECRET:-}
-      # Agenda (Fase 3): CALENDAR_MODE=google liga o Google Calendar real
-      CALENDAR_MODE: ${CALENDAR_MODE:-missing}
-      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-      GOOGLE_REFRESH_TOKEN: ${GOOGLE_REFRESH_TOKEN:-}
-      GOOGLE_CALENDAR_PATO_BRANCO: ${GOOGLE_CALENDAR_PATO_BRANCO:-}
-      GOOGLE_CALENDAR_SAO_CARLOS: ${GOOGLE_CALENDAR_SAO_CARLOS:-}
-      # IA (Fase 7)
-      LLM_MODE: ${LLM_MODE:-off}
-      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
-      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
-      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-latest}
-      GEMINI_EMBEDDING_MODEL: ${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}
-      # LGPD (Fase 6)
-      OPT_OUT_SALT: ${OPT_OUT_SALT:?defina OPT_OUT_SALT no .env}
-    volumes:
-      - ./config:/srv/app/config:ro     # editar config sem rebuild
-      - ./data:/srv/app/data            # opt-out, índice RAG (fora do git)
-      - ./logs:/srv/app/logs
-    ports:
-      # Só na própria máquina, para testar com curl. O n8n usa a rede interna.
-      - "127.0.0.1:8001:8001"
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=3)"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
-
   n8n:
-    image: n8nio/n8n:${N8N_VERSION:-latest} # fixe a versão no .env antes de produção
+    image: n8nio/n8n:${N8N_VERSION:-latest}
+    profiles: ["n8n"]
     ports:
-      - "${BIND_ADDR:-127.0.0.1}:5678:5678"
+      - "127.0.0.1:5678:5678"
     environment:
       DB_TYPE: postgresdb
       DB_POSTGRESDB_HOST: postgres
       DB_POSTGRESDB_PORT: 5432
       DB_POSTGRESDB_DATABASE: ${POSTGRES_DB:-n8n}
       DB_POSTGRESDB_USER: ${POSTGRES_USER:-n8n}
-      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:?defina POSTGRES_PASSWORD no .env}
-      # Criptografa as credenciais salvas no n8n. Precisa ser a MESMA do n8n atual (infra/LOCAL_TO_CLOUD.md).
-      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?defina N8N_ENCRYPTION_KEY no .env}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:-}
+      # Criptografa as credenciais salvas no n8n. Use a MESMA do n8n atual (infra/LOCAL_TO_CLOUD.md).
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-}
       N8N_HOST: ${N8N_HOST:-localhost}
       N8N_PORT: 5678
       N8N_PROTOCOL: ${N8N_PROTOCOL:-http}
-      # URL pública base, terminando em "/" e SEM "/webhook".
       WEBHOOK_URL: ${WEBHOOK_URL:-http://localhost:5678/}
       N8N_PROXY_HOPS: ${N8N_PROXY_HOPS:-0}
       N8N_DIAGNOSTICS_ENABLED: "false"
       GENERIC_TIMEZONE: ${TZ:-America/Sao_Paulo}
       TZ: ${TZ:-America/Sao_Paulo}
-      # Usado pelo workflow da Meta para montar a URL de envio
-      META_PHONE_NUMBER_ID: ${META_PHONE_NUMBER_ID:-}
-      META_API_VERSION: ${META_API_VERSION:-v21.0}
-      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
     volumes:
       - n8n-data:/home/node/.n8n
       - ./workflows:/workflows:ro

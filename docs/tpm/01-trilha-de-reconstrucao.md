@@ -22,3 +22,4 @@ Ordem fixa. Não pule fase.
 ## Estado (2026-11-03)
 Fase 0 feita · Fase 1 em andamento (falta ativar o workflow no n8n) · Fase 2 em andamento · Fase 3 bloqueada (sem cliente Google real) · Fases 4–6 planejadas.
 Fase 7 (LLM + RAG): código pronto e testado com provedor falso; falta chave Gemini, conversas reais e curadoria. Guia: `07-guia-treino-conversas.md`.
+Produção (02/12/2026): canal direto da Meta, fila de atendimento humano, painel e avisos prontos; roteiro em `docs/PRODUCAO.md`.

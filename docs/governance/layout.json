@@ -59,7 +59,19 @@
     "scripts/setup.py",
     "scripts/doctor.py",
     "scripts/rebuild_check.py",
-    "workflows/meta_whatsapp_workflow.json"
+    "workflows/meta_whatsapp_workflow.json",
+    "app/interfaces/attend.py",
+    "app/interfaces/meta/channel.py",
+    "app/infrastructure/state/cases.py",
+    "app/interfaces/http/painel.py",
+    "app/infrastructure/meta/sender.py",
+    "app/infrastructure/notify/notifier.py",
+    "config/faq.json",
+    "config/atendimento.json",
+    "infra/cloud/compose.cloud.yml",
+    "infra/cloud/Caddyfile",
+    "scripts/smoke_meta.py",
+    "scripts/backup.py"
   ],
   "forbidden": [
     "legacy",

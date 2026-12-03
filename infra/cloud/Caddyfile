@@ -1,0 +1,31 @@
+# Só o necessário fica público: o webhook da Meta e o painel (com senha). O resto responde 404.
+{$PUBLIC_DOMAIN} {
+	encode gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	handle /meta/webhook {
+		reverse_proxy intent-service:8001
+	}
+
+	# Painel da recepção: senha (PAINEL_PASSWORD) + filtro de IP opcional (PAINEL_ALLOWED_IPS = IP fixo da clínica).
+	@painel path /painel /painel/*
+	handle @painel {
+		@fora not remote_ip {$PAINEL_ALLOWED_IPS}
+		respond @fora 403
+		reverse_proxy intent-service:8001
+	}
+
+	handle /healthz {
+		reverse_proxy intent-service:8001
+	}
+
+	handle {
+		respond 404
+	}
+}

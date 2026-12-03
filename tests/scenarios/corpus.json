@@ -44,7 +44,8 @@
     "OI",
     "bom diaaa",
     "boa tardeee",
-    "oiiii bom dia"
+    "oiiii bom dia",
+    "Bom dia! Sou a Carla, paciente da dra"
    ]
   },
   {
@@ -178,7 +179,8 @@
     "chegando aí",
     "bom dia, quero confirmar meu horário",
     "confirmar atendimento de quinta",
-    "estou atrasada, chego em 15 minutos"
+    "estou atrasada, chego em 15 minutos",
+    "vou atrasar uns 10 min"
    ]
   },
   {
@@ -214,7 +216,9 @@
     "mudar a consulta de sexta",
     "trocar o horário de amanhã",
     "trocar de dia",
-    "quero cancelar e remarcar"
+    "quero cancelar e remarcar",
+    "não vou conseguir ir amanhã, dá pra trocar?",
+    "posso passar para quinta?"
    ]
   },
   {
@@ -296,7 +300,8 @@
     "Boa tarde, gostaria de saber se a Dra atende na terça-feira",
     "gostaria de agendar uma avaliação para próxima semana, tenho disponibilidade à tarde",
     "Meu nome é Maria e quero marcar",
-    "Tem como encaixar hoje?"
+    "Tem como encaixar hoje?",
+    "meu nome é Ana, quero agendar botox"
    ]
   },
   {
@@ -361,7 +366,8 @@
     "stop",
     "descadastrar",
     "pare de me enviar mensagem",
-    "parar de receber"
+    "parar de receber",
+    "pare"
    ]
   },
   {
@@ -410,7 +416,11 @@
     "apareceu um hematoma",
     "acho que infeccionou",
     "está doendo e inchando",
-    "to com a dor de ontem ainda"
+    "to com a dor de ontem ainda",
+    "a pele ficou branca e dói muito",
+    "apareceu uma bolinha no lábio",
+    "estou vendo embaçado depois do preenchimento",
+    "ficou uma mancha roxa e está doendo"
    ]
   },
   {
@@ -442,7 +452,11 @@
     "quero um humano",
     "falar com atendente por favor",
     "quero falar com alguém de verdade",
-    "passa pra alguém da equipe"
+    "passa pra alguém da equipe",
+    "me liga",
+    "tem alguém aí?",
+    "alguém pode me atender?",
+    "me liga por favor"
    ]
   },
   {
@@ -470,7 +484,9 @@
     "vou no procon",
     "ninguém me responde",
     "que descaso",
-    "vou pedir reembolso"
+    "vou pedir reembolso",
+    "não gostei do resultado",
+    "meu lábio ficou torto"
    ]
   },
   {
@@ -531,7 +547,9 @@
     "queria fazer um procedimento no rosto",
     "Preciso de um orçamento",
     "a dra faz bichectomia?",
-    "vocês trabalham com ácido hialurônico?"
+    "vocês trabalham com ácido hialurônico?",
+    "qual horário vocês abrem?",
+    "qual o endereço em pato branco?"
    ]
   },
   {
@@ -578,7 +596,6 @@
     "oi, vi seu instagram, queria saber mais",
     "posso levar minha filha junto?",
     "mudei de cidade",
-    "me liga",
     "tenho medo de agulha",
     "tô nervosa"
    ]
@@ -725,7 +742,8 @@
     "esqueci o horário da minha consulta",
     "não recebi o lembrete",
     "que horas é meu atendimento mesmo?",
-    "qual o dia da minha avaliação?"
+    "qual o dia da minha avaliação?",
+    "tenho consulta marcada amanhã, posso levar acompanhante?"
    ]
   }
  ],

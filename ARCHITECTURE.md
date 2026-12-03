@@ -102,3 +102,27 @@ process_turn (grounded) ──► reply_text base ──► apply_llm (config/ll
 - `never_rewrite`: OPT_OUT, ESCALATE, LEAVE_MESSAGE, CHECK_DRA; escalonamento e opt-out sempre em texto fixo.
 - Falha do Gemini (timeout, chave, quota) → template, nunca erro para o paciente.
 - Pipeline de treino offline: `app/domains/training/` + CLI `app/interfaces/cli/treino.py`. Produção do índice: `infra/db/migrations/002_rag_pgvector.sql`.
+
+## Canal direto e fila de atendimento humano (dez/2026)
+
+```
+Meta ──POST /meta/webhook──► assinatura · dedup (SQLite) · marcar lida + "digitando" · 200 na hora
+                                 │ rajada da mesma pessoa espera 6 s de silêncio (máx. 20 s)
+                                 ▼
+                       attend(): conversa pausada? ── sim ─► registra, lembra a equipe, emergência sempre alerta
+                                 │ não
+                                 ▼
+                       process_turn (regras + grounding + FAQ aprovado) → LLM (se ligado)
+                                 │ promessa de ação humana?
+                                 ├─► atendimento na fila (data/state/atendimento.sqlite3) + aviso (Telegram/WhatsApp) + pausa se for pessoa/sintoma
+                                 ▼
+                       resposta pela Graph API v26 (retry) ─► paciente
+Painel /painel (senha): assumir · responder pelo número da clínica · resolvido (robô volta)
+Coexistência: eco smb_message_echoes (equipe respondeu pelo app) ─► robô pausa a conversa
+```
+
+- `app/interfaces/meta/channel.py` (entrada, agregação, envio), `app/interfaces/attend.py` (pausa, fila, horário),
+  `app/domains/handoff/policy.py` (motivo, prioridade, pausa), `app/infrastructure/state/cases.py` (SQLite),
+  `app/infrastructure/notify/notifier.py`, `app/infrastructure/meta/sender.py`, `app/interfaces/http/painel.py`.
+- n8n deixou de ser obrigatório (`CHANNEL_MODE=n8n` mantém o fluxo antigo). ADR implícita: menos peças no caminho da mensagem.
+- Roteiro de produção: `docs/PRODUCAO.md`.

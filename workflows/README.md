@@ -1,11 +1,15 @@
-# Workflows n8n
+# Workflows n8n (opcional)
+
+> **Desde dez/2026 o caminho recomendado não usa n8n:** com `CHANNEL_MODE=direct` (padrão) o serviço Python
+> recebe o webhook da Meta, responde 200 na hora, junta mensagens em sequência e envia a resposta sozinho.
+> Use estes workflows só se quiser `CHANNEL_MODE=n8n` ou automações laterais (perfil `--profile n8n` do compose).
 
 O n8n **só orquestra** (card A2 fechado): nenhuma regra de unidade, agenda ou tom no canvas.
 Toda decisão fica no serviço Python (`intent-service` no compose).
 
 | Arquivo | Para quê | Caminho do webhook |
 |---|---|---|
-| `meta_whatsapp_workflow.json` | **Produção**: canal WhatsApp Cloud API (Meta) | `GET/POST /webhook/meta-whatsapp` |
+| `meta_whatsapp_workflow.json` | Alternativa ao canal direto (`CHANNEL_MODE=n8n`): WhatsApp Cloud API pelo n8n | `GET/POST /webhook/meta-whatsapp` |
 | `intent_workflow.json` | Teste e integrações: manda `{message, from}` e recebe o turno | `POST /webhook/intent-webhook` |
 
 ## Fluxo de produção (Meta)
